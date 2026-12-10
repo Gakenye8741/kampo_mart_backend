@@ -1,0 +1,1 @@
+CREATE TYPE "public"."statusEnum" AS ENUM('active', 'deactivated');

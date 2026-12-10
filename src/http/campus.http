@@ -1,0 +1,213 @@
+
+### =========================================================
+### KAMPOMARKET — CAMPUS API
+### =========================================================
+
+@baseUrl = http://localhost:5000/api/campuses
+
+@campusId = 3ec8828e-58f9-43e5-9aad-10bc110ac676
+@campusSlug = university-of-nairobi
+@campusName = University of Nairobi
+@county = Nairobi
+@town = Nairobi
+
+### =========================================================
+### 1. CREATE CAMPUS (ADMIN)
+### =========================================================
+
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "University of Nairobi",
+  "slug": "university-of-nairobi",
+  "county": "Nairobi",
+  "town": "Nairobi",
+  "address": "University Way, Nairobi",
+  "logoUrl": "https://example.com/logos/uon.png",
+  "isActive": true
+}
+
+### =========================================================
+### 2. GET ALL CAMPUSES (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}?page=1&limit=10&sortBy=name&sortOrder=asc
+Accept: application/json
+
+### =========================================================
+### 3. GET ALL ACTIVE CAMPUSES (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/active?page=1&limit=10
+Accept: application/json
+
+### =========================================================
+### 4. GET ALL INACTIVE CAMPUSES (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/inactive?page=1&limit=10
+Accept: application/json
+
+### =========================================================
+### 5. GET CAMPUS BY ID (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/{{campusId}}
+Accept: application/json
+
+### =========================================================
+### 6. GET ACTIVE CAMPUS BY ID (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/active/{{campusId}}
+Accept: application/json
+
+### =========================================================
+### 7. GET CAMPUS BY SLUG (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/slug/{{campusSlug}}
+Accept: application/json
+
+### =========================================================
+### 8. GET ACTIVE CAMPUS BY SLUG (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/active/slug/{{campusSlug}}
+Accept: application/json
+
+### =========================================================
+### 9. GET CAMPUS BY NAME (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/name/{{campusName}}
+Accept: application/json
+
+### =========================================================
+### 10. SEARCH CAMPUSES (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/search?q=university&page=1&limit=10
+Accept: application/json
+
+### =========================================================
+### 11. FILTER CAMPUSES BY COUNTY (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/county/{{county}}
+Accept: application/json
+
+### =========================================================
+### 12. FILTER CAMPUSES BY TOWN (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/town/{{town}}
+Accept: application/json
+
+### =========================================================
+### 13. GET AVAILABLE COUNTIES (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/locations/counties
+Accept: application/json
+
+### =========================================================
+### 14. GET AVAILABLE TOWNS (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/locations/towns
+Accept: application/json
+
+### =========================================================
+### 15. UPDATE CAMPUS (ADMIN)
+### =========================================================
+
+PATCH {{baseUrl}}/{{campusId}}
+Content-Type: application/json
+
+{
+  "name": "University of Nairobi - Main Campus",
+  "county": "Nairobi",
+  "town": "Nairobi",
+  "address": "University Way, Nairobi",
+  "logoUrl": "https://example.com/logos/uon-updated.png"
+}
+
+### =========================================================
+### 16. ACTIVATE CAMPUS (ADMIN)
+### =========================================================
+
+PATCH {{baseUrl}}/{{campusId}}/activate
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 17. DEACTIVATE CAMPUS (ADMIN)
+### =========================================================
+
+PATCH {{baseUrl}}/{{campusId}}/deactivate
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 18. UPDATE CAMPUS STATUS (ADMIN)
+### =========================================================
+
+PATCH {{baseUrl}}/{{campusId}}/status
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+
+### =========================================================
+### 19. CHECK IF CAMPUS EXISTS (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/{{campusId}}/exists
+Accept: application/json
+
+### =========================================================
+### 20. CHECK IF CAMPUS SLUG EXISTS (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/check-slug/{{campusSlug}}
+Accept: application/json
+
+### =========================================================
+### 21. GET CAMPUS STATISTICS (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/stats
+Accept: application/json
+
+### =========================================================
+### 22. GET TOTAL CAMPUS COUNT (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/count
+Accept: application/json
+
+### =========================================================
+### 23. GET ACTIVE CAMPUS COUNT (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/count/active
+Accept: application/json
+
+### =========================================================
+### 24. GET INACTIVE CAMPUS COUNT (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/count/inactive
+Accept: application/json
+
+### =========================================================
+### 25. DELETE CAMPUS (ADMIN — SOFT DELETE)
+### =========================================================
+
+DELETE {{baseUrl}}/{{campusId}}
+Accept: application/json

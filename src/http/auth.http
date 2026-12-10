@@ -1,0 +1,170 @@
+### KampoMarket Authentication API
+### VS Code extension: REST Client (humao.rest-client)
+### Run requests individually with "Send Request".
+### REST Client keeps response cookies for subsequent requests in this file.
+### The API uses the HttpOnly cookie named: kmp_session
+### Do not manually copy the session token into an Authorization header.
+
+@baseUrl = http://localhost:5000/api/auth
+
+### Test data — replace these values with real test account details.
+@testFullName = Test User
+@testPhone = 0712345670
+@testEmail = brayogakenye04@gmail.com
+@testCampusId = 3ec8828e-58f9-43e5-9aad-10bc110ac676
+@testPassword = Gakenye123#
+@testOtp = 123456
+
+POST {{baseUrl}}/signup
+Content-Type: application/json
+
+{
+  "fullName": "alex",
+  "phone": "0712345689",
+  "email": "programminggakenye@gmail.com",
+  "password": "Gakenye123#",
+  "role": "student"
+}
+
+
+### 1. SIGN UP
+### Requires an email because the controller sends the OTP by email.
+### Replace campusId with an existing Campus UUID in your database.
+POST {{baseUrl}}/signup
+Content-Type: application/json
+
+{
+  "fullName": "{{testFullName}}",
+  "phone": "{{testPhone}}",
+  "email": "{{testEmail}}",
+  "campusId": "{{testCampusId}}",
+  "role": "business",
+  "password": "{{testPassword}}"
+}
+
+###
+
+### 2. REQUEST LOGIN OTP
+POST {{baseUrl}}/otp/request
+Content-Type: application/json
+
+{
+  "phone": "{{testPhone}}",
+  "purpose": "login"
+}
+
+###
+
+### 3. RESEND LOGIN OTP
+POST {{baseUrl}}/otp/resend
+Content-Type: application/json
+
+{
+  "phone": "{{testPhone}}",
+  "purpose": "login"
+}
+
+###a
+
+### 4. VERIFY LOGIN OTP
+### On success, the server sets the HttpOnly kmp_session cookie.
+### The REST Client cookie jar should send it automatically on later requests.
+POST {{baseUrl}}/otp/verify
+Content-Type: application/json
+
+{
+  "phone": "{{testPhone}}",
+  "code": "489377",
+  "purpose": "login"
+}
+
+###
+
+### 5. LOGIN WITH PASSWORD
+### Alternative to OTP login. On success, sets kmp_session cookie.
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "identifier": "{{testPhone}}",
+  "password": "{{testPassword}}"
+}
+
+###
+
+### 6. GET CURRENT USER
+### Requires the kmp_session cookie from a successful OTP verification or password login.
+GET {{baseUrl}}/me
+
+###
+
+### 7. GET MY ACTIVE SESSIONS
+### Requires the kmp_session cookie.
+GET {{baseUrl}}/sessions
+
+###
+
+### 8. SET PASSWORD
+### Requires an authenticated session. Intended for OTP-only accounts.
+POST {{baseUrl}}/password/set
+Content-Type: application/json
+
+{
+  "password": "{{testPassword}}"
+}
+
+###
+
+### 9. REQUEST PASSWORD RESET CODE
+POST {{baseUrl}}/password/reset
+Content-Type: application/json
+
+{
+  "phone": "{{testPhone}}"
+}
+
+###
+
+### 10. CONFIRM PASSWORD RESET
+### Use the reset OTP delivered to the account email.
+POST {{baseUrl}}/password/reset/confirm
+Content-Type: application/json
+
+{
+  "phone": "{{testPhone}}",
+  "code": "{{testOtp}}",
+  "newPassword": "NewTestPassword123!"
+}
+
+###
+
+### 11. REQUEST PHONE VERIFICATION OTP
+### The controller's verifyEmail handler actually verifies a phone_verify OTP.
+POST {{baseUrl}}/otp/request
+Content-Type: application/json
+
+{
+  "phone": "{{testPhone}}",
+  "purpose": "phone_verify"
+}
+
+###
+
+### 12. VERIFY EMAIL / PHONE-VERIFY OTP
+### Despite the route name, the supplied controller verifies the phone_verify OTP.
+POST {{baseUrl}}/email/verify
+Content-Type: application/json
+
+{
+  "phone": "{{testPhone}}",
+  "code": "{{testOtp}}",
+  "purpose": "phone_verify"
+}
+
+###
+
+### 13. LOG OUT
+### Revokes the current session and clears the kmp_session cookie.
+POST {{baseUrl}}/logout
+
+###

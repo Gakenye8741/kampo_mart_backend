@@ -1,0 +1,452 @@
+```http
+### =========================================================
+### KAMPOMARKET — CATEGORIES API
+### =========================================================
+
+@baseUrl = http://localhost:5000/api/categories
+
+# Replace with real IDs returned from the create requests below
+@categoryId = 764f17d3-158c-4753-afa5-7958354d84cb
+@parentCategoryId = 764f17d3-158c-4753-afa5-7958354d84cb
+@newParentId = 0f5a9d3e-6b27-4c8e-a1d4-5e9c7b3a2f11
+
+@categorySlug = electronics
+@categoryName = Electronics
+@categoryType = marketplace
+
+### =========================================================
+### 1. CREATE ROOT CATEGORY (ADMIN)
+### slug is optional — it is generated from the name when omitted
+### =========================================================
+
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Electronics",
+  "slug": "electronics",
+  "type": "marketplace",
+  "parentId": null,
+  "iconUrl": "https://example.com/icons/electronics.png",
+  "sortOrder": 0,
+  "isActive": true
+}
+
+### =========================================================
+### 2. CREATE CATEGORY WITHOUT SLUG (ADMIN — AUTO SLUG)
+### =========================================================
+
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Books & Stationery",
+  "type": "marketplace"
+}
+
+### =========================================================
+### 3. CREATE SUBCATEGORY (ADMIN)
+### parentId must exist and have the SAME type
+### =========================================================
+
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Phones",
+  "type": "marketplace",
+  "parentId": "{{parentCategoryId}}",
+  "sortOrder": 1
+}
+
+### =========================================================
+### 4. GET ALL CATEGORIES (ADMIN — INCLUDES INACTIVE)
+### =========================================================
+
+GET {{baseUrl}}?page=1&limit=10&sortBy=sortOrder&sortOrder=asc
+Accept: application/json
+
+### =========================================================
+### 5. GET ALL CATEGORIES WITH FILTERS (ADMIN)
+### parentId=root returns top-level categories only
+### =========================================================
+
+GET {{baseUrl}}?type={{categoryType}}&parentId=root&isActive=true&search=elec&page=1&limit=10
+Accept: application/json
+
+### =========================================================
+### 6. GET ALL ACTIVE CATEGORIES (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/active?type={{categoryType}}&page=1&limit=10
+Accept: application/json
+
+### =========================================================
+### 7. GET ALL INACTIVE CATEGORIES (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/inactive?page=1&limit=10
+Accept: application/json
+
+### =========================================================
+### 8. GET CATEGORY BY ID (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/{{categoryId}}
+Accept: application/json
+
+### =========================================================
+### 9. GET CATEGORY WITH PARENT & CHILDREN (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/{{categoryId}}/details?activeOnly=false
+Accept: application/json
+
+### =========================================================
+### 10. GET ACTIVE CATEGORY BY ID (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/active/{{categoryId}}
+Accept: application/json
+
+### =========================================================
+### 11. GET ACTIVE CATEGORY WITH PARENT & CHILDREN (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/active/{{categoryId}}/details
+Accept: application/json
+
+### =========================================================
+### 12. GET CATEGORY BY SLUG (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/slug/{{categorySlug}}
+Accept: application/json
+
+### =========================================================
+### 13. GET CATEGORY WITH PARENT & CHILDREN BY SLUG (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/slug/{{categorySlug}}/details?activeOnly=false
+Accept: application/json
+
+### =========================================================
+### 14. GET ACTIVE CATEGORY BY SLUG (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/active/slug/{{categorySlug}}
+Accept: application/json
+
+### =========================================================
+### 15. GET ACTIVE CATEGORY WITH PARENT & CHILDREN BY SLUG (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/active/slug/{{categorySlug}}/details
+Accept: application/json
+
+### =========================================================
+### 16. GET CATEGORY BY NAME (ADMIN)
+### type is optional but avoids ambiguous matches
+### =========================================================
+
+GET {{baseUrl}}/name/{{categoryName}}?type={{categoryType}}
+Accept: application/json
+
+### =========================================================
+### 17. SEARCH CATEGORIES (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/search?search=phone&type={{categoryType}}&page=1&limit=10
+Accept: application/json
+
+### =========================================================
+### 18. GET CATEGORY TREE (PUBLIC — ACTIVE ONLY)
+### =========================================================
+
+GET {{baseUrl}}/tree?type={{categoryType}}
+Accept: application/json
+
+### =========================================================
+### 19. GET CATEGORY TREE (ADMIN — INCLUDES INACTIVE)
+### =========================================================
+
+GET {{baseUrl}}/admin/tree?type={{categoryType}}&includeInactive=true
+Accept: application/json
+
+### =========================================================
+### 20. GET ROOT CATEGORIES (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/roots?type={{categoryType}}
+Accept: application/json
+
+### =========================================================
+### 21. GET CATEGORY TYPES (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/types
+Accept: application/json
+
+### =========================================================
+### 22. GET CATEGORIES BY TYPE (PUBLIC)
+### types: marketplace, service, hostel, lost_found, project,
+### opportunity, deal, event, business
+### =========================================================
+
+GET {{baseUrl}}/type/{{categoryType}}
+Accept: application/json
+
+### =========================================================
+### 23. GET CHILD CATEGORIES (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/{{categoryId}}/children
+Accept: application/json
+
+### =========================================================
+### 24. GET CATEGORY BREADCRUMB (PUBLIC)
+### =========================================================
+
+GET {{baseUrl}}/{{categoryId}}/breadcrumb
+Accept: application/json
+
+### =========================================================
+### 25. GET DESCENDANT CATEGORY IDS (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/{{categoryId}}/descendants
+Accept: application/json
+
+### =========================================================
+### 26. GET CATEGORY + DESCENDANT IDS (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/{{categoryId}}/family
+Accept: application/json
+
+### =========================================================
+### 27. UPDATE CATEGORY (ADMIN)
+### =========================================================
+
+PATCH {{baseUrl}}/{{categoryId}}
+Content-Type: application/json
+
+{
+  "name": "Electronics & Gadgets",
+  "iconUrl": "https://example.com/icons/electronics-updated.png",
+  "sortOrder": 2
+}
+
+### =========================================================
+### 28. MOVE CATEGORY UNDER A NEW PARENT (ADMIN)
+### =========================================================
+
+PATCH {{baseUrl}}/{{categoryId}}/move
+Content-Type: application/json
+
+{
+  "newParentId": "{{newParentId}}"
+}
+
+### =========================================================
+### 29. MOVE CATEGORY TO TOP LEVEL (ADMIN)
+### =========================================================
+
+PATCH {{baseUrl}}/{{categoryId}}/move
+Content-Type: application/json
+
+{
+  "newParentId": null
+}
+
+### =========================================================
+### 30. REORDER CATEGORIES (ADMIN)
+### =========================================================
+
+PATCH {{baseUrl}}/reorder
+Content-Type: application/json
+
+{
+  "items": [
+    { "id": "{{categoryId}}", "sortOrder": 0 },
+    { "id": "{{parentCategoryId}}", "sortOrder": 1 },
+    { "id": "{{newParentId}}", "sortOrder": 2 }
+  ]
+}
+
+### =========================================================
+### 31. ACTIVATE CATEGORY (ADMIN)
+### =========================================================
+
+PATCH {{baseUrl}}/{{categoryId}}/activate
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 32. DEACTIVATE CATEGORY (ADMIN)
+### =========================================================
+
+PATCH {{baseUrl}}/{{categoryId}}/deactivate
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 33. DEACTIVATE CATEGORY + ALL SUBCATEGORIES (ADMIN)
+### =========================================================
+
+PATCH {{baseUrl}}/{{categoryId}}/deactivate
+Content-Type: application/json
+
+{
+  "cascade": true
+}
+
+### =========================================================
+### 34. UPDATE CATEGORY STATUS (ADMIN)
+### =========================================================
+
+PATCH {{baseUrl}}/{{categoryId}}/status
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+
+### =========================================================
+### 35. CHECK IF CATEGORY EXISTS (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/{{categoryId}}/exists
+Accept: application/json
+
+### =========================================================
+### 36. CHECK IF CATEGORY SLUG EXISTS (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/check-slug/{{categorySlug}}
+Accept: application/json
+
+### =========================================================
+### 37. GET CATEGORY USAGE (ADMIN)
+### shows what uses the category and whether it can be deleted
+### =========================================================
+
+GET {{baseUrl}}/{{categoryId}}/usage
+Accept: application/json
+
+### =========================================================
+### 38. GET CATEGORY STATISTICS (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/stats
+Accept: application/json
+
+### =========================================================
+### 39. GET TOTAL CATEGORY COUNT (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/count
+Accept: application/json
+
+### =========================================================
+### 40. GET ACTIVE CATEGORY COUNT (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/count/active
+Accept: application/json
+
+### =========================================================
+### 41. GET INACTIVE CATEGORY COUNT (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/count/inactive
+Accept: application/json
+
+### =========================================================
+### 42. GET ROOT CATEGORY COUNT (ADMIN)
+### =========================================================
+
+GET {{baseUrl}}/count/roots
+Accept: application/json
+
+### =========================================================
+### 43. DELETE CATEGORY (ADMIN — HARD DELETE)
+### Blocked with 409 while the category has children or is used
+### by listings, services, businesses or products.
+### Deactivate it instead (requests 32–34).
+### =========================================================
+
+DELETE {{baseUrl}}/{{categoryId}}
+Accept: application/json
+
+### =========================================================
+### 44. VALIDATION TESTS (EXPECTED 400 / 409 RESPONSES)
+### =========================================================
+
+### 44a. Invalid category type  ->  400
+
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Test",
+  "type": "not_a_real_type"
+}
+
+### 44b. Invalid slug format  ->  400
+
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Test",
+  "slug": "Not A Valid Slug!",
+  "type": "marketplace"
+}
+
+### 44c. Empty update body  ->  400
+
+PATCH {{baseUrl}}/{{categoryId}}
+Content-Type: application/json
+
+{}
+
+### 44d. Category as its own parent  ->  400
+
+PATCH {{baseUrl}}/{{categoryId}}/move
+Content-Type: application/json
+
+{
+  "newParentId": "{{categoryId}}"
+}
+
+### 44e. Parent with a different type  ->  400
+### (use a parentId that belongs to e.g. a "service" category)
+
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Mismatch Test",
+  "type": "marketplace",
+  "parentId": "{{newParentId}}"
+}
+
+### 44f. Duplicate slug  ->  409
+
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Electronics Copy",
+  "slug": "electronics",
+  "type": "marketplace"
+}
+
+### 44g. Admin route without a token  ->  401 / 403
+
+GET {{baseUrl}}/stats
+Accept: application/json
+```

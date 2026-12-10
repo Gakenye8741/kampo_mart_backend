@@ -1,0 +1,382 @@
+###############################################################
+#  KAMPOMARKET — SAVED ITEMS (FAVORITES) API TESTS
+#  VS Code REST Client Extension (humao.rest-client)
+#
+#  HOW TO USE
+#  1. Update the test account details and IDs below.
+#  2. Log in as a BUYER before running the favorites requests.
+#     The buyer must NOT be the seller of the listing, because
+#     you cannot save your own listing.
+#  3. Log in as an ADMIN before running the admin requests.
+#  4. The REST Client automatically retains the kmp_session
+#     cookie after successful login.
+#  5. {{listingId}} must be an ACTIVE listing that belongs to
+#     someone else (approve one with the listings tests first).
+#
+#  AUTHENTICATION
+#  Uses the HttpOnly kmp_session cookie.
+#  Do not manually add an Authorization Bearer header.
+#  There are NO public routes in this module.
+###############################################################
+
+@savedUrl = http://localhost:5000/api/saved
+
+@baseUrl = http://localhost:5000/api
+
+### =========================================================
+### TEST ACCOUNT DETAILS
+### =========================================================
+
+@buyerIdentifier = 0711111111
+@buyerPassword = password123
+
+@adminIdentifier = admin@example.com
+@adminPassword = ChangeMe123#
+
+### =========================================================
+### DATABASE IDS — REPLACE WITH REAL UUIDs
+### =========================================================
+
+# An ACTIVE listing owned by someone else
+@listingId = 687def50-5d0b-4acb-8d1a-8f3373c4e501
+
+# A second ACTIVE listing owned by someone else (for bulk tests)
+@secondListingId = bce5b7fc-ac68-4896-8fd3-6ed99c8b9ac3
+
+# A listing owned by the BUYER (to test "cannot save your own")
+@ownListingId = 00000000-0000-4000-8000-000000000001
+
+# A listing that is NOT active (draft / pending / removed)
+@inactiveListingId = 00000000-0000-4000-8000-000000000002
+
+# A UUID that does not exist in the database
+@missingId = 00000000-0000-4000-8000-000000000000
+
+### =========================================================
+### AUTOMATIC RESPONSE REFERENCES
+### =========================================================
+
+# Filled automatically after the "saveListing" request below runs
+@savedItemId = {{saveListing.response.body.savedItem.id}}
+
+
+###############################################################
+# 1. LOGIN AS BUYER
+###############################################################
+
+### Login (password)
+# Adjust the path if your auth routes are different.
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "programminggakenye@gmail.com",
+  "password": "Gakenye123#"
+}
+
+### Who am I?
+GET {{baseUrl}}/auth/me
+
+
+###############################################################
+# 2. LOGIN AS ADMIN (replaces the buyer session)
+###############################################################
+
+### Admin login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "{{adminIdentifier}}",
+  "password": "{{adminPassword}}"
+}
+
+
+###############################################################
+# 3. BUYER — SAVE  (log in as buyer first)
+###############################################################
+
+### Save a listing  -> 201 (first time)
+# @name saveListing
+POST {{savedUrl}}
+Content-Type: application/json
+
+{
+  "itemType": "listing",
+  "itemId": "{{listingId}}"
+}
+
+### Save again  -> 200 "Already in your favorites" (no double count)
+POST {{savedUrl}}
+Content-Type: application/json
+
+{
+  "itemType": "listing",
+  "itemId": "{{listingId}}"
+}
+
+### Save without itemType (defaults to "listing")  -> 201
+POST {{savedUrl}}
+Content-Type: application/json
+
+{
+  "itemId": "{{secondListingId}}"
+}
+
+### Save — your own listing -> 400
+POST {{savedUrl}}
+Content-Type: application/json
+
+{
+  "itemType": "listing",
+  "itemId": "{{ownListingId}}"
+}
+
+### Save — listing is not active -> 409
+POST {{savedUrl}}
+Content-Type: application/json
+
+{
+  "itemType": "listing",
+  "itemId": "{{inactiveListingId}}"
+}
+
+### Save — listing does not exist -> 404
+POST {{savedUrl}}
+Content-Type: application/json
+
+{
+  "itemType": "listing",
+  "itemId": "{{missingId}}"
+}
+
+### Save — invalid itemType -> 400
+POST {{savedUrl}}
+Content-Type: application/json
+
+{
+  "itemType": "banana",
+  "itemId": "{{listingId}}"
+}
+
+### Save — invalid UUID -> 400
+POST {{savedUrl}}
+Content-Type: application/json
+
+{
+  "itemType": "listing",
+  "itemId": "not-a-uuid"
+}
+
+### Save — missing itemId -> 400
+POST {{savedUrl}}
+Content-Type: application/json
+
+{
+  "itemType": "listing"
+}
+
+### Save — protected / extra field is rejected (.strict) -> 400
+POST {{savedUrl}}
+Content-Type: application/json
+
+{
+  "itemType": "listing",
+  "itemId": "{{listingId}}",
+  "userId": "00000000-0000-4000-8000-000000000099"
+}
+
+### Save — not logged in -> 401
+# (Open a private window or clear cookies to test this one.)
+POST {{savedUrl}}
+Content-Type: application/json
+
+{ "itemType": "listing", "itemId": "{{listingId}}" }
+
+
+###############################################################
+# 4. BUYER — TOGGLE (the heart button)
+###############################################################
+
+### Toggle — saves if not saved, removes if saved
+POST {{savedUrl}}/toggle
+Content-Type: application/json
+
+{
+  "itemType": "listing",
+  "itemId": "{{listingId}}"
+}
+
+### Toggle — send it again to flip back
+POST {{savedUrl}}/toggle
+Content-Type: application/json
+
+{
+  "itemId": "{{listingId}}"
+}
+
+### Toggle — your own listing -> 400
+POST {{savedUrl}}/toggle
+Content-Type: application/json
+
+{
+  "itemType": "listing",
+  "itemId": "{{ownListingId}}"
+}
+
+### Toggle — invalid body -> 400
+POST {{savedUrl}}/toggle
+Content-Type: application/json
+
+{}
+
+
+###############################################################
+# 5. BUYER — BULK STATUS (fill the hearts for a feed page)
+###############################################################
+
+### Which of these listings are already saved?
+# Response: { "status": { "<id>": true | false } }
+POST {{savedUrl}}/status
+Content-Type: application/json
+
+{
+  "itemType": "listing",
+  "ids": [
+    "{{listingId}}",
+    "{{secondListingId}}",
+    "{{missingId}}"
+  ]
+}
+
+### Status — empty list -> 400
+POST {{savedUrl}}/status
+Content-Type: application/json
+
+{
+  "ids": []
+}
+
+### Status — invalid UUID in the list -> 400
+POST {{savedUrl}}/status
+Content-Type: application/json
+
+{
+  "ids": ["not-a-uuid"]
+}
+
+
+###############################################################
+# 6. BUYER — READ MY FAVORITES
+###############################################################
+
+### My favorites (all types, newest first)
+GET {{savedUrl}}
+
+### My favorites — page 1, 10 per page
+GET {{savedUrl}}?page=1&limit=10
+
+### My favorites — oldest first
+GET {{savedUrl}}?sortOrder=asc
+
+### My favorites — only listings
+GET {{savedUrl}}?itemType=listing
+
+### My favorites — hostels tab (empty until hostels exist)
+GET {{savedUrl}}?itemType=hostel
+
+### My saved listings (marketplace "Saved" tab)
+GET {{savedUrl}}/listings?page=1&limit=20
+
+### My favorites — limit too high (max 50) -> 400
+GET {{savedUrl}}?limit=500
+
+### My favorites — invalid itemType -> 400
+GET {{savedUrl}}?itemType=banana
+
+### Tab badge counts  -> { total, byType: { listing, service, hostel, ... } }
+GET {{savedUrl}}/counts
+
+### Is this one listing saved?  -> { "saved": true | false }
+GET {{savedUrl}}/listing/{{listingId}}
+
+### Check — invalid itemType -> 400
+GET {{savedUrl}}/banana/{{listingId}}
+
+### Check — invalid UUID -> 400
+GET {{savedUrl}}/listing/not-a-uuid
+
+
+###############################################################
+# 7. BUYER — REMOVE
+###############################################################
+
+### Remove by type + item id  (always 200, even if it wasn't saved)
+DELETE {{savedUrl}}/listing/{{listingId}}
+
+### Remove again -> 200 "This item was not in your favorites."
+DELETE {{savedUrl}}/listing/{{listingId}}
+
+### Remove by saved item id (favorites screen remove button)
+# Save the listing again first, then run this.
+DELETE {{savedUrl}}/{{savedItemId}}
+
+### Remove by saved item id — does not exist -> 404
+DELETE {{savedUrl}}/{{missingId}}
+
+### Remove by saved item id — invalid UUID -> 400
+DELETE {{savedUrl}}/not-a-uuid
+
+### Clear only my saved listings
+DELETE {{savedUrl}}?itemType=listing
+
+### Clear my whole favorites list
+DELETE {{savedUrl}}
+
+### Clear — invalid itemType -> 400
+DELETE {{savedUrl}}?itemType=banana
+
+
+###############################################################
+# 8. COUNTER CHECK (favoriteCount must stay in sync)
+###############################################################
+
+### 1) Note the listing's favoriteCount
+GET http://localhost:5000/api/listings/{{listingId}}
+
+### 2) Save it
+POST {{savedUrl}}
+Content-Type: application/json
+
+{
+  "itemType": "listing",
+  "itemId": "{{listingId}}"
+}
+
+### 3) The response favoriteCount is +1, and so is the listing
+GET http://localhost:5000/api/listings/{{listingId}}
+
+### 4) Remove it -> favoriteCount is back to the original value
+DELETE {{savedUrl}}/listing/{{listingId}}
+
+
+###############################################################
+# 9. ADMIN — MAINTENANCE  (log in as admin first, section 2)
+###############################################################
+
+### Remove saved items whose target was permanently deleted
+# Normally run by a weekly cron job.
+POST {{savedUrl}}/admin/cleanup
+
+
+###############################################################
+# 10. PERMISSION CHECKS (expected failures)
+###############################################################
+
+### Buyer calling the admin cleanup -> 403
+# (Log in as BUYER first, then send.)
+POST {{savedUrl}}/admin/cleanup
+
+### Anyone not logged in reading favorites -> 401
+# (Open a private window or clear cookies to test this one.)
+GET {{savedUrl}}
