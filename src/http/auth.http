@@ -86,7 +86,7 @@ POST {{baseUrl}}/login
 Content-Type: application/json
 
 {
-  "identifier": "{{testPhone}}",
+  "identifier": "brayogakenye04@gmail.com",
   "password": "{{testPassword}}"
 }
 

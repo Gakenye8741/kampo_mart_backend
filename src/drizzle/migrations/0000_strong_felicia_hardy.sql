@@ -950,10 +950,6 @@ CREATE TABLE "verifications" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-DROP TABLE "projectsTable" CASCADE;--> statement-breakpoint
-DROP TABLE "taskCommentsTable" CASCADE;--> statement-breakpoint
-DROP TABLE "tasksTable" CASCADE;--> statement-breakpoint
-DROP TABLE "usersTable" CASCADE;--> statement-breakpoint
 ALTER TABLE "admin_audit_logs" ADD CONSTRAINT "admin_audit_logs_admin_id_users_id_fk" FOREIGN KEY ("admin_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "advertisements" ADD CONSTRAINT "advertisements_advertiser_id_users_id_fk" FOREIGN KEY ("advertiser_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "advertisements" ADD CONSTRAINT "advertisements_campus_id_campuses_id_fk" FOREIGN KEY ("campus_id") REFERENCES "public"."campuses"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -1193,7 +1189,4 @@ CREATE INDEX "users_role_idx" ON "users" USING btree ("role");--> statement-brea
 CREATE INDEX "users_trust_tier_idx" ON "users" USING btree ("trust_tier");--> statement-breakpoint
 CREATE INDEX "verification_docs_verification_idx" ON "verification_documents" USING btree ("verification_id");--> statement-breakpoint
 CREATE INDEX "verifications_user_idx" ON "verifications" USING btree ("user_id");--> statement-breakpoint
-CREATE INDEX "verifications_status_idx" ON "verifications" USING btree ("status");--> statement-breakpoint
-DROP TYPE "public"."priorityEnum";--> statement-breakpoint
-DROP TYPE "public"."statusEnum";--> statement-breakpoint
-DROP TYPE "public"."taskStatusEnum";
+CREATE INDEX "verifications_status_idx" ON "verifications" USING btree ("status");
