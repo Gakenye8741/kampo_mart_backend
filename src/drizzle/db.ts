@@ -1,45 +1,33 @@
-// // Imports
-// import "dotenv/config"
-// import { drizzle } from "drizzle-orm/node-postgres"
-// import { Client }  from "pg"
-// import * as schema from "./schema"
-// // Define Client
-// export const client =new Client({
-//     connectionString: process.env.DATABASE_URL as string
-// })
-// // Establish Connection
-// const main = async () => {
-//     await client.connect();
-// }
-
-// // Catch error
-// main().catch(console.error);
-
-// // Initialize Drizzle
-// const db = drizzle(client,{schema,logger: true});
-
-// export default db;
-
-// Imports
-// drizzle/db.ts
+// src/drizzle/db.ts
 import "dotenv/config";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
 
-if (!process.env.DATABASE_URL) {
+const connectionString = process.env.DIRECT_DATABASE_URL;
+if (!connectionString) {
   throw new Error("DATABASE_URL is not set");
 }
 
-// Pool, not Client: handles concurrent requests and reconnects automatically.
-// Client (what was in the commented block) opens one connection at startup
-// and never recovers from a dropped socket.
+// Warn if the runtime URL is NOT pooled (should contain "-pooler" for Neon app traffic)
+if (!connectionString.includes("-pooler")) {
+  console.warn(
+    "[db] DATABASE_URL does not appear to be a pooled Neon connection. " +
+      "For application runtime, use the pooled URL (hostname with '-pooler')."
+  );
+}
+
+// Pool handles concurrency and reconnects. SSL is controlled entirely by
+// the `sslmode` parameter in the connection string (Neon requires TLS).
 export const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL.includes("sslmode=")
-    ? undefined
-    : { rejectUnauthorized: false },
+  connectionString,
   max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000, // absorb Neon cold starts
+});
+
+pool.on("error", (err) => {
+  console.error("[db] Unexpected idle client error:", err);
 });
 
 const db = drizzle(pool, { schema, logger: true });
