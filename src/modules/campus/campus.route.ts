@@ -78,7 +78,7 @@ campusRouter.get("/stats", adminAuth, getCampusStats);
 campusRouter.get("/count", adminAuth, getCampusCount);
 
 // Get active campus count
-campusRouter.get("/count/active", adminAuth, getActiveCampusCount);
+campusRouter.get("/count/active",getActiveCampusCount);
 
 // Get inactive campus count
 campusRouter.get("/count/inactive", adminAuth, getInactiveCampusCount);
@@ -93,7 +93,7 @@ campusRouter.get("/:id/exists", adminAuth, checkCampusExists);
 campusRouter.get("/slug/:slug", adminAuth, getCampusBySlug);
 
 // Get campus by name
-campusRouter.get("/name/:name", adminAuth, getCampusByName);
+campusRouter.get("/name/:name",  getCampusByName);
 
 // Get campuses by county
 campusRouter.get("/county/:county", adminAuth, getCampusesByCounty);
