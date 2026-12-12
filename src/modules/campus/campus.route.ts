@@ -102,7 +102,7 @@ campusRouter.get("/county/:county", adminAuth, getCampusesByCounty);
 campusRouter.get("/town/:town", adminAuth, getCampusesByTown);
 
 // Get campus by ID
-campusRouter.get("/:id", adminAuth, getCampusById);
+campusRouter.get("/:id",  getCampusById);
 
 // Update campus details
 campusRouter.patch("/:id", adminAuth, updateCampus);
