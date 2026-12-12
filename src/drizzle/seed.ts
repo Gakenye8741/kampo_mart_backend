@@ -1,84 +1,53 @@
-import { randomBytes, scrypt as scryptCallback } from "node:crypto";
-import { promisify } from "node:util";
-import { eq } from "drizzle-orm";
+// src/drizzle/seed-admin.ts
+import "dotenv/config";
+import crypto from "crypto";
 import db from "./db";
 import { users } from "./schema";
+import { eq } from "drizzle-orm";
 
+const hashPassword = (password: string): string => {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+};
 
+async function main() {
+  const fullName = process.env.SEED_ADMIN_NAME ?? "System Admin";
+  const phone = process.env.SEED_ADMIN_PHONE ?? "0700000000";
+  const email = process.env.SEED_ADMIN_EMAIL ?? "admin@kampomarket.test";
+  const password = process.env.SEED_ADMIN_PASSWORD ?? "ChangeMe123!";
 
+  const existing = await db.query.users.findFirst({
+    where: eq(users.phone, phone),
+  });
+  if (existing) {
+    console.log("[seed-admin] Admin already exists:", existing.email);
+    process.exit(0);
+  }
 
-const scrypt = promisify(scryptCallback);
+  const [admin] = await db
+    .insert(users)
+    .values({
+      fullName,
+      phone,
+      email,
+      role: "admin",
+      passwordHash: hashPassword(password),
+      isPhoneVerified: true,
+      isEmailVerified: true, // trusted seed account
+      isActive: true,
+    })
+    .returning();
 
-async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16).toString("hex");
-
-  const derivedKey = (await scrypt(
-    password,
-    salt,
-    64
-  )) as Buffer;
-
-  return `${salt}:${derivedKey.toString("hex")}`;
+  console.log("[seed-admin] Created admin:", {
+    id: admin.id,
+    email: admin.email,
+    phone: admin.phone,
+  });
+  process.exit(0);
 }
 
-async function seedAdmin() {
-  const fullName = process.env.ADMIN_NAME;
-  const email = process.env.ADMIN_EMAIL?.toLowerCase().trim();
-  const phone = process.env.ADMIN_PHONE;
-  const password = process.env.ADMIN_PASSWORD;
-
-  if (!fullName || !email || !phone || !password) {
-    throw new Error(
-      "Missing ADMIN_NAME, ADMIN_EMAIL, ADMIN_PHONE or ADMIN_PASSWORD in .env"
-    );
-  }
-
-  if (password.length < 8) {
-    throw new Error("Admin password must be at least 8 characters.");
-  }
-
-  // Check whether this email already exists.
-  const [existingUser] = await db
-    .select()
-    .from(users)
-    .where(eq(users.email, email))
-    .limit(1);
-
-  if (existingUser) {
-    // Promote the existing account without replacing its password.
-    await db
-      .update(users)
-      .set({
-        role: "admin",
-        isActive: true,
-        deletedAt: null,
-      })
-      .where(eq(users.id, existingUser.id));
-
-    console.log(`Existing account promoted to admin: ${email}`);
-    return;
-  }
-
-  const passwordHash = await hashPassword(password);
-
-  await db.insert(users).values({
-    fullName,
-    email,
-    phone,
-    passwordHash,
-    role: "admin",
-    campusId: null,
-    isPhoneVerified: false,
-    isEmailVerified: false,
-    isActive: true,
-  });
-
-  console.log(`Admin account created successfully: ${email}`);
-}
-
-seedAdmin()
-  .then(() => process.exit(0))
-  .catch((error) => {
-    console.error("Admin seed failed:", error);
-    process.exit(1);
-  });
+main().catch((err) => {
+  console.error("[seed-admin] FAILED:", err);
+  process.exit(1);
+});

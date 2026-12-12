@@ -190,11 +190,12 @@ export const otpCodes = pgTable(
   "otp_codes",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    phone: varchar("phone", { length: 20 }).notNull(),
+   phone: varchar("phone", { length: 255 }).notNull(),
     codeHash: text("code_hash").notNull(),
     purpose: varchar("purpose", { length: 60 }).default("login").notNull(),
     attempts: integer("attempts").default(0).notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    
     consumedAt: timestamp("consumed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

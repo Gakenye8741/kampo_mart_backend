@@ -1,0 +1,1 @@
+ALTER TABLE "otp_codes" ALTER COLUMN "phone" SET DATA TYPE varchar(255);

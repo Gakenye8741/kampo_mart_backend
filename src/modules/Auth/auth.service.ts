@@ -1,7 +1,6 @@
 // src/services/auth.service.ts
-
-import db from "../../drizzle/db";
-import { eq, and, isNull, gt, desc, lt } from "drizzle-orm";
+import db, { dbDirect } from "../../drizzle/db";
+import { eq, and, isNull, gt, desc, lt, sql } from "drizzle-orm";
 import {
   TSelectUser,
   TInsertUser,
@@ -15,51 +14,93 @@ import {
 } from "../../drizzle/schema";
 
 /* =========================================================
+   CONSTANTS
+   ========================================================= */
+
+export const MAX_OTP_ATTEMPTS = 5;
+
+export type OtpPurpose = "phone_verify" | "email_verify" | "password_reset";
+export type OtpChannel = "sms" | "email";
+
+/* =========================================================
+   TYPED ERRORS
+   ========================================================= */
+
+export class AuthError extends Error {
+  constructor(
+    message: string,
+    public readonly code:
+      | "USER_EXISTS"
+      | "USER_NOT_FOUND"
+      | "OTP_NOT_FOUND"
+      | "OTP_EXPIRED"
+      | "OTP_MAX_ATTEMPTS"
+      | "OTP_INVALID"
+      | "SESSION_INVALID"
+      | "INVALID_CREDENTIALS"
+      | "DB_ERROR",
+    public readonly httpStatus: number = 400
+  ) {
+    super(message);
+    this.name = "AuthError";
+  }
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code?: string }).code === "23505"
+  );
+}
+
+/* =========================================================
    USER — READ
    ========================================================= */
 
-export const getUserByPhoneService = async (
-  phone: string
-): Promise<TSelectUser | undefined> => {
-  const user = await db.query.users.findFirst({
-    where: eq(users.phone, phone),
-  });
-  return user;
-};
+export const getUserByPhoneService = (phone: string) =>
+  db.query.users.findFirst({ where: eq(users.phone, phone) });
 
-export const getUserByEmailService = async (
-  email: string
-): Promise<TSelectUser | undefined> => {
-  const user = await db.query.users.findFirst({
-    where: eq(users.email, email),
-  });
-  return user;
-};
+export const getUserByEmailService = (email: string) =>
+  db.query.users.findFirst({ where: eq(users.email, email) });
 
-export const getUserByIdService = async (
-  id: string
-): Promise<TSelectUser | undefined> => {
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, id),
-  });
-  return user;
-};
+export const getUserByIdService = (id: string) =>
+  db.query.users.findFirst({ where: eq(users.id, id) });
 
 /* =========================================================
    USER — WRITE
    ========================================================= */
 
-export const registerUserService = async (
-  user: TInsertUser
-): Promise<TSelectUser> => {
-  const [newUser] = await db.insert(users).values(user).returning();
-
-  if (!newUser) {
-    throw new Error("Failed to create user");
+async function insertUser(
+  user: TInsertUser,
+  forcedRole?: TInsertUser["role"]
+): Promise<TSelectUser> {
+  try {
+    const [row] = await db
+      .insert(users)
+      .values(forcedRole ? { ...user, role: forcedRole } : user)
+      .returning();
+    if (!row) throw new AuthError("Failed to create user", "DB_ERROR", 500);
+    return row;
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      throw new AuthError(
+        "An account with this phone or email already exists",
+        "USER_EXISTS",
+        409
+      );
+    }
+    throw err;
   }
+}
 
-  return newUser;
-};
+export const registerUserService = (user: TInsertUser): Promise<TSelectUser> =>
+  insertUser(user);
+
+export const registerAdminUserService = (
+  admin: Omit<TInsertUser, "role">
+): Promise<TSelectUser> => insertUser(admin as TInsertUser, "admin");
 
 export const updateLastLoginService = async (id: string): Promise<void> => {
   await db
@@ -68,18 +109,14 @@ export const updateLastLoginService = async (id: string): Promise<void> => {
     .where(eq(users.id, id));
 };
 
-export const updatePhoneVerificationService = async (
-  id: string
-): Promise<void> => {
+export const updatePhoneVerificationService = async (id: string): Promise<void> => {
   await db
     .update(users)
     .set({ isPhoneVerified: true, updatedAt: new Date() })
     .where(eq(users.id, id));
 };
 
-export const updateEmailVerificationService = async (
-  id: string
-): Promise<void> => {
+export const updateEmailVerificationService = async (id: string): Promise<void> => {
   await db
     .update(users)
     .set({ isEmailVerified: true, updatedAt: new Date() })
@@ -95,105 +132,176 @@ export const updateUserPasswordService = async (
     .set({ passwordHash, updatedAt: new Date() })
     .where(eq(users.id, id))
     .returning();
+  if (!updated) throw new AuthError("User not found", "USER_NOT_FOUND", 404);
+  return updated;
+};
 
-  if (!updated) {
-    throw new Error("User not found or password update failed");
-  }
+export const updateUserRoleService = async (
+  id: string,
+  role: TInsertUser["role"]
+): Promise<TSelectUser> => {
+  const [updated] = await db
+    .update(users)
+    .set({ role, updatedAt: new Date() })
+    .where(eq(users.id, id))
+    .returning();
+  if (!updated) throw new AuthError("User not found", "USER_NOT_FOUND", 404);
+  return updated;
+};
 
+export const setUserActiveService = async (
+  id: string,
+  isActive: boolean
+): Promise<TSelectUser> => {
+  const [updated] = await db
+    .update(users)
+    .set({ isActive, updatedAt: new Date() })
+    .where(eq(users.id, id))
+    .returning();
+  if (!updated) throw new AuthError("User not found", "USER_NOT_FOUND", 404);
   return updated;
 };
 
 /* =========================================================
-   OTP — WRITE
+   OTP  (keyed by channel + destination)
    ========================================================= */
 
-// Mark any existing unconsumed OTPs for this phone + purpose as consumed
+/* =========================================================
+   CONSTANTS
+   ========================================================= */
+
+
+
+/* =========================================================
+   OTP
+   =========================================================
+   Your schema stores only `phone`. For `email_verify`, we store
+   the email address in the same `phone` column — the `purpose`
+   column keeps the two namespaces separate, so lookups are
+   unambiguous. No schema change required.
+   ========================================================= */
+
 export const invalidateActiveOtpsService = async (
-  phone: string,
-  purpose: string
+  key: string,
+  purpose: OtpPurpose
 ): Promise<void> => {
   await db
     .update(otpCodes)
     .set({ consumedAt: new Date() })
     .where(
       and(
-        eq(otpCodes.phone, phone),
+        eq(otpCodes.phone, key),
         eq(otpCodes.purpose, purpose),
         isNull(otpCodes.consumedAt)
       )
     );
 };
 
-// Insert a fresh OTP (controller generates the code + hashes it)
-export const createOtpService = async (
+/**
+ * Atomic: invalidate any live OTP for this (key, purpose) and insert
+ * a fresh one — in one transaction so two concurrent requests can't
+ * both insert a live OTP.
+ *
+ * Runs on dbDirect (unpooled) because it is a multi-statement write.
+ */
+export const issueOtpService = async (
   otp: TInsertOtpCode
 ): Promise<TSelectOtpCode> => {
-  const [created] = await db.insert(otpCodes).values(otp).returning();
+  return dbDirect.transaction(async (tx) => {
+    const purpose = otp.purpose ?? "login";
+    const key = otp.phone;
 
-  if (!created) {
-    throw new Error("Failed to create OTP");
-  }
+    await tx
+      .update(otpCodes)
+      .set({ consumedAt: new Date() })
+      .where(
+        and(
+          eq(otpCodes.phone, key),
+          eq(otpCodes.purpose, purpose),
+          isNull(otpCodes.consumedAt)
+        )
+      );
 
-  return created;
+    const [created] = await tx.insert(otpCodes).values({ ...otp, purpose }).returning();
+    if (!created) throw new AuthError("Failed to create OTP", "DB_ERROR", 500);
+    return created;
+  });
 };
 
-export const incrementOtpAttemptsService = async (
-  id: string,
-  currentAttempts: number
-): Promise<void> => {
-  await db
-    .update(otpCodes)
-    .set({ attempts: currentAttempts + 1 })
-    .where(eq(otpCodes.id, id));
-};
-
-export const consumeOtpService = async (id: string): Promise<void> => {
-  await db
-    .update(otpCodes)
-    .set({ consumedAt: new Date() })
-    .where(eq(otpCodes.id, id));
-};
-
-/* =========================================================
-   OTP — READ
-   ========================================================= */
-
-// Latest unconsumed OTP for this phone + purpose (controller checks expiry & attempts)
-export const getActiveOtpService = async (
-  phone: string,
-  purpose: string
-): Promise<TSelectOtpCode | undefined> => {
-  const record = await db.query.otpCodes.findFirst({
+export const getActiveOtpService = (
+  key: string,
+  purpose: OtpPurpose
+): Promise<TSelectOtpCode | undefined> =>
+  db.query.otpCodes.findFirst({
     where: and(
-      eq(otpCodes.phone, phone),
+      eq(otpCodes.phone, key),
       eq(otpCodes.purpose, purpose),
       isNull(otpCodes.consumedAt)
     ),
     orderBy: [desc(otpCodes.createdAt)],
   });
 
-  return record;
-};
+/**
+ * Atomic verify: fetch the active OTP, check expiry + attempts,
+ * increment attempts on mismatch, mark consumed on success.
+ *
+ * MUST run on dbDirect because it uses SELECT ... FOR UPDATE inside
+ * a transaction (pooled Neon connections can lose transaction state).
+ */
+export const verifyAndConsumeOtpService = async (
+  key: string,
+  purpose: OtpPurpose,
+  codeMatches: (storedHash: string) => Promise<boolean>
+): Promise<TSelectOtpCode> => {
+  return dbDirect.transaction(async (tx) => {
+    const [otp] = await tx
+      .select()
+      .from(otpCodes)
+      .where(
+        and(
+          eq(otpCodes.phone, key),
+          eq(otpCodes.purpose, purpose),
+          isNull(otpCodes.consumedAt)
+        )
+      )
+      .orderBy(desc(otpCodes.createdAt))
+      .limit(1)
+      .for("update");
 
-// Optional cleanup helper — call from a cron job
-export const deleteExpiredOtpsService = async (): Promise<void> => {
-  await db.delete(otpCodes).where(lt(otpCodes.expiresAt, new Date()));
+    if (!otp) throw new AuthError("No active OTP found", "OTP_NOT_FOUND", 400);
+    if (otp.expiresAt <= new Date())
+      throw new AuthError("OTP has expired", "OTP_EXPIRED", 400);
+    // FIXED: was `otp.attempts >= (otp.attempts ?? 5)` — always false
+    if (otp.attempts >= MAX_OTP_ATTEMPTS)
+      throw new AuthError("Too many attempts", "OTP_MAX_ATTEMPTS", 429);
+
+    const ok = await codeMatches(otp.codeHash);
+    if (!ok) {
+      await tx
+        .update(otpCodes)
+        .set({ attempts: otp.attempts + 1 })
+        .where(eq(otpCodes.id, otp.id));
+      throw new AuthError("Invalid OTP code", "OTP_INVALID", 400);
+    }
+
+    await tx
+      .update(otpCodes)
+      .set({ consumedAt: new Date() })
+      .where(eq(otpCodes.id, otp.id));
+
+    return { ...otp, consumedAt: new Date() };
+  });
 };
 
 /* =========================================================
-   SESSION — WRITE
+   SESSION
    ========================================================= */
 
-// Insert a session (controller hashes the token, passes the hash in)
 export const createSessionService = async (
   session: TInsertSession
 ): Promise<TSelectSession> => {
   const [created] = await db.insert(sessions).values(session).returning();
-
-  if (!created) {
-    throw new Error("Failed to create session");
-  }
-
+  if (!created) throw new AuthError("Failed to create session", "DB_ERROR", 500);
   return created;
 };
 
@@ -205,23 +313,24 @@ export const revokeSessionService = async (id: string): Promise<void> => {
 };
 
 export const revokeAllUserSessionsService = async (
-  userId: string
+  userId: string,
+  exceptSessionId?: string
 ): Promise<void> => {
-  await db
-    .update(sessions)
-    .set({ revokedAt: new Date() })
-    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+  const where = exceptSessionId
+    ? and(
+        eq(sessions.userId, userId),
+        isNull(sessions.revokedAt),
+        sql`${sessions.id} <> ${exceptSessionId}`
+      )
+    : and(eq(sessions.userId, userId), isNull(sessions.revokedAt));
+
+  await db.update(sessions).set({ revokedAt: new Date() }).where(where);
 };
 
-/* =========================================================
-   SESSION — READ
-   ========================================================= */
-
-// Live (non-revoked, non-expired) session for a token hash
-export const getActiveSessionByTokenHashService = async (
+export const getActiveSessionByTokenHashService = (
   tokenHash: string
-): Promise<TSelectSession | undefined> => {
-  const session = await db.query.sessions.findFirst({
+): Promise<TSelectSession | undefined> =>
+  db.query.sessions.findFirst({
     where: and(
       eq(sessions.tokenHash, tokenHash),
       isNull(sessions.revokedAt),
@@ -229,43 +338,37 @@ export const getActiveSessionByTokenHashService = async (
     ),
   });
 
-  return session;
-};
-
-export const getUserSessionsService = async (
+export const getUserSessionsService = (
   userId: string
-): Promise<TSelectSession[]> => {
-  const list = await db
+): Promise<TSelectSession[]> =>
+  db
     .select()
     .from(sessions)
     .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
 
-  return list;
-};
-
-// Optional cleanup helper — call from a cron job
-export const deleteExpiredSessionsService = async (): Promise<void> => {
-  await db.delete(sessions).where(lt(sessions.expiresAt, new Date()));
-};
-
 /* =========================================================
-   ADMIN — WRITE
+   CRON / OPS HELPERS
    ========================================================= */
 
-export const registerAdminUserService = async (
-  admin: Omit<TInsertUser, "role">
-): Promise<TSelectUser> => {
-  const [newAdmin] = await db
-    .insert(users)
-    .values({
-      ...admin,
-      role: "admin",
-    })
-    .returning();
+/**
+ * Delete OTPs that are expired OR were consumed more than a day ago.
+ * Call from a cron job; safe to run repeatedly.
+ */
+export const pruneOtpsService = async (): Promise<number> => {
+  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const rows = await db
+    .delete(otpCodes)
+    .where(
+      sql`${otpCodes.expiresAt} < now() OR (${otpCodes.consumedAt} IS NOT NULL AND ${otpCodes.consumedAt} < ${oneDayAgo})`
+    )
+    .returning({ id: otpCodes.id });
+  return rows.length;
+};
 
-  if (!newAdmin) {
-    throw new Error("Failed to register admin");
-  }
-
-  return newAdmin;
+export const deleteExpiredSessionsService = async (): Promise<number> => {
+  const rows = await db
+    .delete(sessions)
+    .where(lt(sessions.expiresAt, new Date()))
+    .returning({ id: sessions.id });
+  return rows.length;
 };

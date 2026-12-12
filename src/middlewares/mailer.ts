@@ -10,7 +10,7 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 const BRAND_NAME = "KampoMarket";
 const APP_URL = (process.env.APP_URL || "https://kampomarket.co.ke").replace(/\/+$/, "");
 const SUPPORT_EMAIL =
-  process.env.EMAIL_REPLY_TO ?? "no-reply@kampomarket.co.ke";
+  process.env.EMAIL_REPLY_TO ?? "info@kampomarket.co.ke";
 const FROM_ADDRESS = process.env.EMAIL_SENDER;
 
 const escapeHtml = (value: string): string =>
@@ -181,28 +181,68 @@ export const sendNotificationEmail = async (
    OTP EMAIL
    ========================================================= */
 
+/* =========================================================
+   OTP EMAIL  (purpose-aware)
+   ========================================================= */
+
+export type OtpEmailPurpose =
+  | "email_verify"
+  | "phone_verify"
+  | "password_reset";
+
+const OTP_COPY: Record<
+  OtpEmailPurpose,
+  { subject: string; heading: string; lead: string; label: string; preheader: string }
+> = {
+  email_verify: {
+    subject: "Verify your email address — KampoMarket",
+    heading: "Verify your email address.",
+    lead: "Use the one-time code below to confirm this email address for your KampoMarket account.",
+    label: "YOUR EMAIL VERIFICATION CODE",
+    preheader: "Your KampoMarket email verification code is ready. It expires in 10 minutes.",
+  },
+  phone_verify: {
+    subject: "Verify your phone number — KampoMarket",
+    heading: "Verify your phone number.",
+    lead: "Use the one-time code below to confirm your phone number for your KampoMarket account.",
+    label: "YOUR PHONE VERIFICATION CODE",
+    preheader: "Your KampoMarket phone verification code is ready. It expires in 10 minutes.",
+  },
+  password_reset: {
+    subject: "Reset your KampoMarket password",
+    heading: "Let's get you back in.",
+    lead: "We received a request to reset the password for your KampoMarket account. Use the code below to choose a new password.",
+    label: "YOUR PASSWORD RESET CODE",
+    preheader: "A password reset was requested for your KampoMarket account.",
+  },
+};
+
 export const sendOtpEmail = async (
   email: string,
   firstName: string | null,
-  code: string
+  code: string,
+  purpose: OtpEmailPurpose = "email_verify"
 ): Promise<boolean> => {
   const name = escapeHtml(greetingName(firstName));
-  const subject = "Your KampoMarket verification code";
-  const message = `Your KampoMarket verification code is ${code}. It expires in 10 minutes.`;
+  const copy = OTP_COPY[purpose];
+  const message = `Your KampoMarket ${purpose.replace("_", " ")} code is ${code}. It expires in 10 minutes.`;
 
   const html = emailLayout(
     `
-      ${emailHeading("Verify it's really you.", `Hello ${name}, use the one-time code below to verify your KampoMarket account and continue securely.`)}
-      ${codePanel(code, "YOUR VERIFICATION CODE")}
+      ${emailHeading(copy.heading, `Hello ${name}, ${copy.lead}`)}
+      ${codePanel(code, copy.label)}
       <p style="margin:0;font-size:13px;line-height:22px;color:#657089;">
         Enter this code in the verification screen. For your protection, it can only be used once.
       </p>
-      ${noticeBox("Didn't request this code?", "You can safely ignore this email. Never forward this code or share it with anyone, including someone claiming to represent KampoMarket.")}
+      ${noticeBox(
+        "Didn't request this code?",
+        "You can safely ignore this email. Never forward this code or share it with anyone, including someone claiming to represent KampoMarket."
+      )}
     `,
-    "Your KampoMarket verification code is ready. It expires in 10 minutes."
+    copy.preheader
   );
 
-  return sendNotificationEmail(email, subject, firstName, message, html);
+  return sendNotificationEmail(email, copy.subject, firstName, message, html);
 };
 
 /* =========================================================
