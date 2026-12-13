@@ -1,0 +1,18 @@
+@baseUrl = http://localhost:5000/api
+@searchUrl = {{baseUrl}}/search
+
+### Search everything
+GET {{searchUrl}}?search=makeup&page=1&limit=20
+Accept: application/json
+
+### Search only services and providers
+GET {{searchUrl}}?search=hair&types=service,provider
+Accept: application/json
+
+### Search with campus + price filter
+GET {{searchUrl}}?search=laundry&campusId=c07caa28-2257-4a06-bb4f-ba549a7ba052&minPriceKes=100&maxPriceKes=1000
+Accept: application/json
+
+### Search only verified
+GET {{searchUrl}}?search=tech&verifiedOnly=true
+Accept: application/json

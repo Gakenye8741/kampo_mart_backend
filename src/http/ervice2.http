@@ -1,24 +1,22 @@
 ###############################################################
-#  KAMPOMARKET — SERVICES & PROVIDERS (CLEAN TEST FILE)
+#  KAMPOMARKET — BEAUTY BUSINESS SEED (DETAILED)
 ###############################################################
 
 @baseUrl     = http://localhost:5000/api
 @servicesUrl = {{baseUrl}}/services
 
-# Auth Credentials
+# Auth Credentials (Business User)
 @userIdentifier  = programminggakenye@gmail.com
 @userPassword    = Gakenye123#
-@adminIdentifier = admin@kampomarket.test
-@adminPassword   = ChangeMe123!
 
 # Real IDs from your DB
-@campusId          = c07caa28-2257-4a06-bb4f-ba549a7ba052
-@serviceCategoryId = 559e7602-d54f-4d12-a597-98025d70a4f2
+@campusId            = c07caa28-2257-4a06-bb4f-ba549a7ba052
+# Beauty & Spa Category ID
+@beautySpaCategoryId = a0556e5d-1b05-43d8-b8dd-fefcdacd45bb
 
 
 ###############################################################
-# STEP 1: LOG IN AS BUSINESS USER (Stack Group)
-# This user is "programminggakenye@gmail.com" with the role "business".
+# STEP 1: LOG IN AS BUSINESS USER
 ###############################################################
 
 ### 1.1 Login
@@ -30,14 +28,12 @@ Content-Type: application/json
   "password": "{{userPassword}}"
 }
 
-### 1.2 Confirm who you are (Look for "role": "business")
+### 1.2 Confirm you are logged in
 GET {{baseUrl}}/auth/me
 
 
 ###############################################################
-# STEP 2: CREATE A PROVIDER
-# Because you are a business, our code should auto-approve AND
-# auto-verify this provider.
+# STEP 2: CREATE THE PROVIDER (BEAUTY BUSINESS)
 ###############################################################
 
 ### 2.1 Create Provider
@@ -47,88 +43,151 @@ Content-Type: application/json
 
 {
   "campusId": "{{campusId}}",
-  "name": "Stack Group Services",
-  "categoryId": "{{serviceCategoryId}}",
-  "description": "We provide top-tier tech and academic services on campus.",
+  "name": "Glow & Grace Beauty Studio",
+  "categoryId": "{{beautySpaCategoryId}}",
+  "description": "Premium bridal makeup, facial treatments, and professional hair styling right on campus. Walk-ins welcome, appointments preferred.",
   "phone": "254789757454",
   "whatsapp": "254789757454",
-  "email": "programminggakenye@gmail.com",
-  "address": "Student Centre",
+  "email": "hello@glowandgrace.com",
+  "address": "Student Centre, Shop 4B",
   "latitude": -1.2793,
   "longitude": 36.8167,
   "status": "pending"
 }
 
-### 2.2 Capture the new Provider ID
+### 2.2 Capture Provider ID
 @providerId = {{createProvider.response.body.data.provider.id}}
 
 
 ###############################################################
-# STEP 3: VERIFY THE AUTO-VERIFICATION
+# STEP 3: CREATE 3 DISTINCT SERVICES WITH IMAGES
 ###############################################################
 
-### 3.1 Check my providers (Look for "isVerified": true)
-GET {{servicesUrl}}/providers/mine?page=1&limit=20
-Accept: application/json
-
-
-###############################################################
-# STEP 4: CREATE A SERVICE UNDER THE PROVIDER
-###############################################################
-
-### 4.1 Create Service
-# @name createService
+### 3.1 Service 1 — Bridal Makeup
+# @name createMakeupService
 POST {{servicesUrl}}
 Content-Type: application/json
 
 {
   "providerId": "{{providerId}}",
-  "title": "Campus Tech Support",
-  "description": "Laptop repairs, software installation, and IT support.",
-  "categoryId": "{{serviceCategoryId}}",
-  "priceMinKes": 500,
-  "priceMaxKes": 1500,
-  "pricingUnit": "per repair",
+  "title": "Bridal Makeup & Styling",
+  "description": "Complete bridal package including facial prep, professional makeup, and hair styling. Perfect for graduations, weddings, and photoshoots.",
+  "categoryId": "{{beautySpaCategoryId}}",
+  "priceMinKes": 3500,
+  "priceMaxKes": 8000,
+  "pricingUnit": "per session",
   "status": "pending",
   "images": [
-    { "url": "https://picsum.photos/seed/tech1/800/600", "isCover": true }
+    { "url": "https://picsum.photos/seed/bridalmakeup1/800/600", "isCover": true },
+    { "url": "https://picsum.photos/seed/bridalmakeup2/800/600" },
+    { "url": "https://picsum.photos/seed/bridalmakeup3/800/600" }
   ]
 }
 
-### 4.2 Capture Service ID
-@serviceId = {{createService.response.body.data.service.id}}
-
-
-###############################################################
-# STEP 5: PUBLIC CHECK (NO LOGIN NEEDED)
-# This proves the frontend app will see the provider and service.
-###############################################################
-
-### 5.1 Public Provider Detail
-# Check the response: it should be 200 OK and have "isVerified": true
-GET {{servicesUrl}}/providers/{{providerId}}
-Accept: application/json
-
-### 5.2 Public Services Feed
-# Check the response: it should contain your new service
-GET {{servicesUrl}}?campusId={{campusId}}&page=1&limit=10
-Accept: application/json
-
-
-###############################################################
-# STEP 6: LOG IN AS ADMIN (To test Moderation)
-###############################################################
-
-### 6.1 Login Admin
-POST {{baseUrl}}/auth/login
+### 3.2 Service 2 — Hair Styling & Braiding
+# @name createHairService
+POST {{servicesUrl}}
 Content-Type: application/json
 
 {
-  "identifier": "{{adminIdentifier}}",
-  "password": "{{adminPassword}}"
+  "providerId": "{{providerId}}",
+  "title": "Hair Styling & Braiding",
+  "description": "Expert braiding, cornrows, and professional hair styling for all hair types. Includes wash and conditioning treatment.",
+  "categoryId": "{{beautySpaCategoryId}}",
+  "priceMinKes": 800,
+  "priceMaxKes": 2500,
+  "pricingUnit": "per style",
+  "status": "pending",
+  "images": [
+    { "url": "https://picsum.photos/seed/hairstyle1/800/600", "isCover": true },
+    { "url": "https://picsum.photos/seed/hairstyle2/800/600" }
+  ]
 }
 
-### 6.2 Admin View of All Providers
-# You should see the provider you just created here.
-GET {{servicesUrl}}/providers/admin?page=1&limit=20
+### 3.3 Service 3 — Facial & Skincare Treatment
+# @name createFacialService
+POST {{servicesUrl}}
+Content-Type: application/json
+
+{
+  "providerId": "{{providerId}}",
+  "title": "Facial & Skincare Treatment",
+  "description": "Deep-cleansing facial with exfoliation and moisturizing. Ideal for acne-prone skin and pre-event glow-ups.",
+  "categoryId": "{{beautySpaCategoryId}}",
+  "priceMinKes": 1500,
+  "priceMaxKes": 3000,
+  "pricingUnit": "per treatment",
+  "status": "pending",
+  "images": [
+    { "url": "https://picsum.photos/seed/facial1/800/600", "isCover": true },
+    { "url": "https://picsum.photos/seed/facial2/800/600" }
+  ]
+}
+
+### 3.4 Capture all Service IDs
+@serviceId1 = e43665ad-8f46-4c50-b0a9-2dc763f87bac
+@serviceId2 = {{createHairService.response.body.data.service.id}}
+@serviceId3 = {{createFacialService.response.body.data.service.id}}
+
+
+## Admin — approve Service 1
+POST {{servicesUrl}}/admin/{{serviceId1}}/approve
+Accept: application/json
+
+### Admin — approve Service 2
+POST {{servicesUrl}}/admin/{{serviceId2}}/approve
+Accept: application/json
+
+### Admin — approve Service 3
+POST {{servicesUrl}}/admin/{{serviceId3}}/approve
+Accept: application/json
+###############################################################
+# STEP 4: VERIFY IT'S LIVE (NO LOGIN NEEDED)
+###############################################################
+
+### 4.1 Public Services Feed
+# This is exactly what your React Native app fetches.
+# You should see all 3 beauty services here, and the provider
+# should have "isVerified": true.
+GET {{servicesUrl}}?campusId={{campusId}}&page=1&limit=10
+Accept: application/json
+
+### 4.2 Provider Details (with all its services)
+# Check the "isVerified" field and the "services" array.
+GET {{servicesUrl}}/providers/{{providerId}}
+Accept: application/json
+
+### 4.3 Images for Bridal Makeup
+GET {{servicesUrl}}/{{serviceId1}}/images
+Accept: application/json
+
+### 4.4 Images for Hair Styling
+GET {{servicesUrl}}/{{serviceId2}}/images
+Accept: application/json
+
+### 4.5 Images for Facial Treatment
+GET {{servicesUrl}}/{{serviceId3}}/images
+Accept: application/json
+
+
+###############################################################
+# STEP 5: (OPTIONAL) LOG IN AS ADMIN TO VERIFY MANUALLY
+# If the business role didn't auto-verify, use this to force it.
+###############################################################
+
+# ### 5.1 Login Admin
+# POST {{baseUrl}}/auth/login
+# Content-Type: application/json
+
+# {
+#   "identifier": "{{adminIdentifier}}",
+#   "password": "{{adminPassword}}"
+# }
+
+### 5.2 Force Verify the Provider
+POST {{servicesUrl}}/providers/{{providerId}}/verify
+Accept: application/json
+
+### 5.3 Re-check the Public Feed (Should now show VERIFIED)
+GET {{servicesUrl}}?campusId={{campusId}}&page=1&limit=10
 Accept: application/json
