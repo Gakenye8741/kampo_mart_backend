@@ -12,6 +12,7 @@ import campusRouter from "./modules/campus/campus.route";
 import categoryRouter from "./modules/categories/categories.route";
 import listingsRouter from "./modules/listings/listing.route";
 import savedItemsRouter from "./modules/savedItems/saved-items.route";
+import servicesRouter from "./modules/Services/services.route";
 
 
 
@@ -103,6 +104,7 @@ app.use("/api/campuses", campusRouter);
 app.use("/api/categories", categoryRouter);
 app.use("/api/listings", listingsRouter);
 app.use("/api/saved", savedItemsRouter);
+app.use("/api/services", servicesRouter)
 
 // ==========================================
 // 404 HANDLER

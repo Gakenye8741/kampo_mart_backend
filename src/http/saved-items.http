@@ -38,7 +38,7 @@
 ### =========================================================
 
 # An ACTIVE listing owned by someone else
-@listingId = 687def50-5d0b-4acb-8d1a-8f3373c4e501
+@listingId = cee560c1-03ab-45e4-886f-3899c703e316
 
 # A second ACTIVE listing owned by someone else (for bulk tests)
 @secondListingId = bce5b7fc-ac68-4896-8fd3-6ed99c8b9ac3
@@ -70,8 +70,8 @@ POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "identifier": "programminggakenye@gmail.com",
-  "password": "Gakenye123#"
+  "identifier": "brayogakenye04@gmail.com",
+  "password": "12345678"
 }
 
 ### Who am I?

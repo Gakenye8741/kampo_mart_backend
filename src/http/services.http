@@ -1,0 +1,931 @@
+###############################################################
+#  KAMPOMARKET — SERVICES & SERVICE PROVIDERS API TESTS
+#  VS Code REST Client Extension (humao.rest-client)
+#
+#  AUTH: HttpOnly session cookie (kmp_session).
+#  - Log in first — the REST Client stores and resends the
+#    cookie automatically for every request on the same host.
+#  - Do NOT add an Authorization: Bearer header.
+#
+#  RUN ORDER:
+#    A. Public reads (no login)
+#    B. Login as USER
+#    C. Create 5 providers + 5 services (IDs auto-captured)
+#    D. Login as ADMIN, approve/verify the seeds
+#    E. Public reads again — now they return real data
+#    F. Update / images / status tests as user
+#    G. Admin moderation tests
+###############################################################
+
+@baseUrl     = http://localhost:5000/api
+@servicesUrl = {{baseUrl}}/services
+
+###########################################################
+# REAL IDs — from your live DB
+###########################################################
+
+# Campus — matches your logged-in user's campusId
+@campusId = c07caa28-2257-4a06-bb4f-ba549a7ba052
+
+# ------ SERVICE categories (created via the API) ----------
+
+@serviceCategoryId       = 559e7602-d54f-4d12-a597-98025d70a4f2  
+
+ # Haircuts & Grooming
+@tutoringCategoryId      = 5d98e636-f07c-4a23-b88d-41cf9967d4e3 
+  # Tutoring & Coaching
+@laundryCategoryId       = 9b844ddc-1a00-4149-8ec9-7d5364ebc9f0
+
+
+# 
+Laundry & Cleaning
+@printingCategoryId      = 08ec66c5-1f81-45e7-b2ee-a739b44a8a25  
+ # Printing & Document Services
+@photographyCategoryId   = a2a8615a-044a-49eb-88f0-22d0ebc46fe6  
+ # Photography & Videography
+@repairsCategoryId       = 34a67a30-8fd1-4747-8e85-adaca758f80e   # Repairs & Maintenance
+@cateringCategoryId      = 5fdc05a1-3507-44d0-a532-e750eb466b2d   # Catering & Food Services
+@eventPlanningCategoryId = 563bd413-7628-4c11-b252-56bf8ff51c64   # Event Planning
+@beautySpaCategoryId     = a0556e5d-1b05-43d8-b8dd-fefcdacd45bb   # Beauty & Spa
+@designCategoryId        = cc8ed987-cb23-4cb9-9073-2e5ee7b7a0bd   # Graphic Design & Branding
+@fitnessCategoryId       = c638756e-68f6-401d-9229-df1c2e9162f0   # Fitness Training
+@carWashCategoryId       = 61f06621-7bb3-4a8c-9f7a-33b2c17f495f   # Car Wash & Auto Services
+@deliveryCategoryId      = 06118dfc-41e1-4d5d-a4ff-5fac825435e3   # Delivery & Errands
+
+# A marketplace category — used ONLY for negative tests
+@marketplaceCategoryId = 3a7d4990-8691-4e28-abd2-e1de215e5781
+
+###########################################################
+# Placeholder / capture variables
+###########################################################
+
+@providerId  = 00000000-0000-4000-8000-000000000101
+@providerId2 = 00000000-0000-4000-8000-000000000111
+@providerId3 = 7bdb62c9-cfd7-40a4-8a81-c0deb6f31a97
+@providerId4 = 00000000-0000-4000-8000-000000000131
+@providerId5 = 00000000-0000-4000-8000-000000000141
+
+@serviceId   = 00000000-0000-4000-8000-000000000102
+@serviceId2  = 00000000-0000-4000-8000-000000000112
+@serviceId3  = 7bdb62c9-cfd7-40a4-8a81-c0deb6f31a97
+@serviceId4  = 00000000-0000-4000-8000-000000000132
+@serviceId5  = 00000000-0000-4000-8000-000000000142
+
+@imageId     = 00000000-0000-4000-8000-000000000103
+@imageId2    = 00000000-0000-4000-8000-000000000104
+@slug        = campus-cuts
+@missingId   = 00000000-0000-4000-8000-000000000000
+
+###########################################################
+# Auth
+###########################################################
+
+@userIdentifier  = programminggakenye@gmail.com
+@userPassword    = Gakenye123#
+@adminIdentifier = codewithgakenye@gmail.com
+@adminPassword   = {{$dotenv ADMIN_PASSWORD}}
+
+
+###############################################################
+# A. NO LOGIN — PUBLIC READS
+###############################################################
+
+### Provider directory
+GET {{servicesUrl}}/providers?page=1&limit=10
+Accept: application/json
+
+### Providers on UoN campus
+GET {{servicesUrl}}/providers?campusId={{campusId}}&page=1&limit=10
+Accept: application/json
+
+### Providers near UoN (all three required together)
+GET {{servicesUrl}}/providers?nearLatitude=-1.2793&nearLongitude=36.8167&radiusKm=5&sortBy=distance&sortOrder=asc
+Accept: application/json
+
+### Providers near me — radius missing -> 400
+GET {{servicesUrl}}/providers?nearLatitude=-1.2793&nearLongitude=36.8167
+Accept: application/json
+
+### Search providers
+GET {{servicesUrl}}/providers/search?search=cuts&campusId={{campusId}}
+Accept: application/json
+
+### Search providers — no term -> 400
+GET {{servicesUrl}}/providers/search?campusId={{campusId}}
+Accept: application/json
+
+### Featured providers
+GET {{servicesUrl}}/providers/featured?campusId={{campusId}}&limit=10&minRatingCount=3
+Accept: application/json
+
+### Latest providers
+GET {{servicesUrl}}/providers/latest?campusId={{campusId}}&limit=12
+Accept: application/json
+
+### Providers by campus
+GET {{servicesUrl}}/providers/campus/{{campusId}}?page=1&limit=10
+Accept: application/json
+
+### Providers by category (Haircuts & Grooming)
+GET {{servicesUrl}}/providers/category/{{serviceCategoryId}}?page=1&limit=10
+Accept: application/json
+
+### Public services feed
+GET {{servicesUrl}}?page=1&limit=10
+Accept: application/json
+
+### Services on UoN campus
+GET {{servicesUrl}}?campusId={{campusId}}&page=1&limit=10
+Accept: application/json
+
+### Services — price overlap
+GET {{servicesUrl}}?campusId={{campusId}}&minPriceKes=200&maxPriceKes=800&includeUnpriced=false
+Accept: application/json
+
+### Services — min price > max -> 400
+GET {{servicesUrl}}?campusId={{campusId}}&minPriceKes=5000&maxPriceKes=100
+Accept: application/json
+
+### Services — provider verified + min rating
+GET {{servicesUrl}}?campusId={{campusId}}&providerVerified=true&minProviderRating=4
+Accept: application/json
+
+### Search services
+GET {{servicesUrl}}/search?search=haircut&campusId={{campusId}}
+Accept: application/json
+
+### Latest services
+GET {{servicesUrl}}/latest?campusId={{campusId}}&limit=12
+Accept: application/json
+
+### Top-rated services
+GET {{servicesUrl}}/top-rated?campusId={{campusId}}&limit=12
+Accept: application/json
+
+### Price range
+GET {{servicesUrl}}/price-range?campusId={{campusId}}&categoryId={{serviceCategoryId}}
+Accept: application/json
+
+### Category counts
+GET {{servicesUrl}}/category-counts?campusId={{campusId}}
+Accept: application/json
+
+### Services by campus
+GET {{servicesUrl}}/campus/{{campusId}}?page=1&limit=10
+Accept: application/json
+
+### Services by category (Haircuts & Grooming)
+GET {{servicesUrl}}/category/{{serviceCategoryId}}?page=1&limit=10
+Accept: application/json
+
+### Invalid id -> 400
+GET {{servicesUrl}}/not-a-uuid
+Accept: application/json
+
+
+###############################################################
+# B. LOGIN AS USER (provider owner)
+###############################################################
+
+### LOGIN USER
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "{{userIdentifier}}",
+  "password": "{{userPassword}}"
+}
+
+### Who am I?
+GET {{baseUrl}}/auth/me
+Accept: application/json
+
+
+###############################################################
+# C. USER — CREATE 5 PROVIDERS + 5 SERVICES
+#    Each request captures IDs so later requests can reuse them.
+###############################################################
+
+### C1. Provider 1 — Campus Cuts (Haircuts & Grooming)
+# @name createProvider1
+POST {{servicesUrl}}/providers
+Content-Type: application/json
+
+{
+  "campusId": "{{campusId}}",
+  "name": "Campus Cuts",
+  "categoryId": "{{serviceCategoryId}}",
+  "description": "Affordable haircuts and grooming for students on campus.",
+  "phone": "0712345678",
+  "whatsapp": "0712345678",
+  "email": "hello@campuscuts.co.ke",
+  "logoUrl": "https://picsum.photos/seed/cutslogo/200/200",
+  "coverUrl": "https://picsum.photos/seed/cutscover/1200/600",
+  "address": "Student Centre, Block B, Room 12",
+  "latitude": -1.2793,
+  "longitude": 36.8167,
+  "status": "pending"
+}
+
+### C2. Provider 2 — TutorHub (Tutoring & Coaching)
+# @name createProvider2
+POST {{servicesUrl}}/providers
+Content-Type: application/json
+
+{
+  "campusId": "{{campusId}}",
+  "name": "TutorHub {{$randomInt 1000 9999}}",
+  "categoryId": "{{tutoringCategoryId}}",
+  "description": "One-on-one coaching for maths, physics and programming.",
+  "phone": "0712345678",
+  "whatsapp": "0712345678",
+  "email": "hello@tutorhub.co.ke",
+  "logoUrl": "https://picsum.photos/seed/tutorlogo/200/200",
+  "coverUrl": "https://picsum.photos/seed/tutorcover/1200/600",
+  "address": "Library Road, Block C",
+  "latitude": -1.2791,
+  "longitude": 36.8163,
+  "status": "pending"
+}
+
+### C3. Provider 3 — FreshPress (Laundry & Cleaning)
+# @name createProvider3
+POST {{servicesUrl}}/providers
+Content-Type: application/json
+
+{
+  "campusId": "{{campusId}}",
+  "name": "FreshPress laundry",
+  "categoryId": "{{laundryCategoryId}}",
+  "description": "Same-day laundry, ironing and room cleaning for campus residents.",
+  "phone": "0712345678",
+  "whatsapp": "0712345678",
+  "email": "hello@freshpress.co.ke",
+  "logoUrl": "https://picsum.photos/seed/laundrylogo/200/200",
+  "coverUrl": "https://picsum.photos/seed/laundrycover/1200/600",
+  "address": "Hostel Block A, Ground Floor",
+  "latitude": -1.2795,
+  "longitude": 36.817,
+  "status": "pending"
+}
+
+### C4. Provider 4 — SnapCampus (Photography & Videography)
+# @name createProvider4
+POST {{servicesUrl}}/providers
+Content-Type: application/json
+
+{
+  "campusId": "{{campusId}}",
+  "name": "SnapCampus {{$randomInt 1000 9999}}",
+  "categoryId": "{{photographyCategoryId}}",
+  "description": "Graduation shoots, event coverage and portrait photography.",
+  "phone": "0712345678",
+  "whatsapp": "0712345678",
+  "email": "hello@snapcampus.co.ke",
+  "logoUrl": "https://picsum.photos/seed/snaplogo/200/200",
+  "coverUrl": "https://picsum.photos/seed/snapcover/1200/600",
+  "address": "Student Centre, Studio 4",
+  "latitude": -1.279,
+  "longitude": 36.8165,
+  "status": "pending"
+}
+
+### C5. Provider 5 — QuickFix Repairs (Repairs & Maintenance)
+# @name createProvider5
+POST {{servicesUrl}}/providers
+Content-Type: application/json
+
+{
+  "campusId": "{{campusId}}",
+  "name": "QuickFix Repairs {{$randomInt 1000 9999}}",
+  "categoryId": "{{repairsCategoryId}}",
+  "description": "Laptop, phone and appliance repairs with a 30-day warranty.",
+  "phone": "0712345678",
+  "whatsapp": "0712345678",
+  "email": "hello@quickfix.co.ke",
+  "logoUrl": "https://picsum.photos/seed/fixlogo/200/200",
+  "coverUrl": "https://picsum.photos/seed/fixcover/1200/600",
+  "address": "Engineering Block, Room 3",
+  "latitude": -1.2792,
+  "longitude": 36.8169,
+  "status": "pending"
+}
+
+### Capture the 5 provider ids
+@providerId  = {{createProvider1.response.body.data.provider.id}}
+@providerId2 = {{createProvider2.response.body.data.provider.id}}
+@providerId3 = {{createProvider3.response.body.data.provider.id}}
+@providerId4 = {{createProvider4.response.body.data.provider.id}}
+@providerId5 = {{createProvider5.response.body.data.provider.id}}
+
+### My providers (should now show 5)
+GET {{servicesUrl}}/providers/mine?page=1&limit=20
+Accept: application/json
+
+### My provider stats
+GET {{servicesUrl}}/providers/mine/stats
+Accept: application/json
+
+
+### C6. Service 1 — Men's haircut (under Provider 1)
+# @name createService1
+POST {{servicesUrl}}
+Content-Type: application/json
+
+{
+  "providerId": "{{providerId}}",
+  "title": "Men's haircut {{$randomInt 1000 9999}}",
+  "description": "Classic fade or scissor cut, includes wash and finish.",
+  "categoryId": "{{serviceCategoryId}}",
+  "priceMinKes": 300,
+  "priceMaxKes": 500,
+  "pricingUnit": "per cut",
+  "status": "pending",
+  "images": [
+    { "url": "https://picsum.photos/seed/cut1/800/600", "isCover": true },
+    { "url": "https://picsum.photos/seed/cut2/800/600" }
+  ]
+}
+
+### C7. Service 2 — Maths tutoring (under Provider 2)
+# @name createService2
+POST {{servicesUrl}}
+Content-Type: application/json
+
+{
+  "providerId": "{{providerId2}}",
+  "title": "Maths tutoring {{$randomInt 1000 9999}}",
+  "description": "Weekly sessions covering calculus, algebra and exam prep.",
+  "categoryId": "{{tutoringCategoryId}}",
+  "priceMinKes": 500,
+  "priceMaxKes": 800,
+  "pricingUnit": "per hour",
+  "status": "pending",
+  "images": [
+    { "url": "https://picsum.photos/seed/tutor1/800/600", "isCover": true }
+  ]
+}
+
+### C8. Service 3 — Laundry wash & fold (under Provider 3)
+# @name createService3
+POST {{servicesUrl}}
+Content-Type: application/json
+
+{
+  "providerId": "{{providerId3}}",
+  "title": "Wash & fold laundry {{$randomInt 1000 9999}}",
+  "description": "Wash, dry, fold and deliver within 24 hours on campus.",
+  "categoryId": "{{laundryCategoryId}}",
+  "priceMinKes": 150,
+  "priceMaxKes": 250,
+  "pricingUnit": "per kg",
+  "status": "pending",
+  "images": [
+    { "url": "https://picsum.photos/seed/laundry1/800/600", "isCover": true }
+  ]
+}
+
+### C9. Service 4 — Graduation photoshoot (under Provider 4)
+# @name createService4
+POST {{servicesUrl}}
+Content-Type: application/json
+
+{
+  "providerId": "{{providerId4}}",
+  "title": "Graduation photoshoot {{$randomInt 1000 9999}}",
+  "description": "Professional graduation portrait session with edited digital copies.",
+  "categoryId": "{{photographyCategoryId}}",
+  "priceMinKes": 1500,
+  "priceMaxKes": 3000,
+  "pricingUnit": "per session",
+  "status": "pending",
+  "images": [
+    { "url": "https://picsum.photos/seed/grad1/800/600", "isCover": true }
+  ]
+}
+
+### C10. Service 5 — Laptop repair (under Provider 5)
+# @name createService5
+POST {{servicesUrl}}
+Content-Type: application/json
+
+{
+  "providerId": "{{providerId5}}",
+  "title": "Laptop repair {{$randomInt 1000 9999}}",
+  "description": "Diagnostics, screen replacement, battery and keyboard repairs.",
+  "categoryId": "{{repairsCategoryId}}",
+  "priceMinKes": 1000,
+  "priceMaxKes": 5000,
+  "pricingUnit": "per repair",
+  "status": "pending",
+  "images": [
+    { "url": "https://picsum.photos/seed/fix1/800/600", "isCover": true }
+  ]
+}
+
+### Capture the 5 service ids
+@serviceId  = {{createService1.response.body.data.service.id}}
+@serviceId2 = {{createService2.response.body.data.service.id}}
+@serviceId3 = {{createService3.response.body.data.service.id}}
+@serviceId4 = {{createService4.response.body.data.service.id}}
+@serviceId5 = {{createService5.response.body.data.service.id}}
+
+### My services (should show 5)
+GET {{servicesUrl}}/mine?page=1&limit=20
+Accept: application/json
+
+### My services — pending only
+GET {{servicesUrl}}/mine?status=pending&page=1&limit=10
+Accept: application/json
+
+### My service stats
+GET {{servicesUrl}}/mine/stats
+Accept: application/json
+
+### My service detail
+GET {{servicesUrl}}/{{serviceId}}/manage
+Accept: application/json
+
+### My provider detail
+GET {{servicesUrl}}/providers/{{providerId}}/manage
+Accept: application/json
+
+### Provider by slug (use the slug returned by createProvider1)
+# Replace @slug above after running C1 if you want to test this
+GET {{servicesUrl}}/providers/slug/{{slug}}
+Accept: application/json
+
+
+###############################################################
+# D. LOGIN AS ADMIN — APPROVE / VERIFY EVERYTHING
+###############################################################
+
+### LOGIN ADMIN
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "{{adminIdentifier}}",
+  "password": "{{adminPassword}}"
+}
+
+### Admin — all providers
+GET {{servicesUrl}}/providers/admin?page=1&limit=20
+Accept: application/json
+
+### Admin — pending providers queue
+GET {{servicesUrl}}/providers/pending?page=1&limit=20
+Accept: application/json
+
+### Admin — approve Provider 1
+POST {{servicesUrl}}/providers/{{providerId}}/approve
+Accept: application/json
+
+### Admin — approve Provider 2
+POST {{servicesUrl}}/providers/{{providerId2}}/approve
+Accept: application/json
+
+### Admin — approve Provider 3
+POST {{servicesUrl}}/providers/{{providerId3}}/approve
+Accept: application/json
+
+### Admin — approve Provider 4
+POST {{servicesUrl}}/providers/{{providerId4}}/approve
+Accept: application/json
+
+### Admin — approve Provider 5
+POST {{servicesUrl}}/providers/{{providerId5}}/approve
+Accept: application/json
+
+### Admin — verify Provider 1 (Haircuts)
+POST {{servicesUrl}}/providers/{{providerId}}/verify
+Accept: application/json
+
+### Admin — verify Provider 4 (Photography)
+POST {{servicesUrl}}/providers/{{providerId4}}/verify
+Accept: application/json
+
+### Admin — approve Service 1
+POST {{servicesUrl}}/admin/{{serviceId}}/approve
+Accept: application/json
+
+### Admin — approve Service 2
+POST {{servicesUrl}}/admin/{{serviceId2}}/approve
+Accept: application/json
+
+### Admin — approve Service 3
+POST {{servicesUrl}}/admin/{{serviceId3}}/approve
+Accept: application/json
+
+### Admin — approve Service 4
+POST {{servicesUrl}}/admin/{{serviceId4}}/approve
+Accept: application/json
+
+### Admin — approve Service 5
+POST {{servicesUrl}}/admin/{{serviceId5}}/approve
+Accept: application/json
+
+### Admin — pending counts (should be 0 now)
+GET {{servicesUrl}}/admin/pending/count
+Accept: application/json
+
+### Admin — provider statistics
+GET {{servicesUrl}}/providers/stats?campusId={{campusId}}
+Accept: application/json
+
+### Admin — service statistics
+GET {{servicesUrl}}/admin/stats?campusId={{campusId}}
+Accept: application/json
+
+
+###############################################################
+# E. PUBLIC READS — now the seeds are live
+###############################################################
+
+### Public provider directory — should now show 5
+GET {{servicesUrl}}/providers?page=1&limit=20
+Accept: application/json
+
+### Public services feed — should now show 5
+GET {{servicesUrl}}?page=1&limit=20
+Accept: application/json
+
+### Provider 1 public detail
+GET {{servicesUrl}}/providers/{{providerId}}
+Accept: application/json
+
+### Service 1 public detail
+GET {{servicesUrl}}/{{serviceId}}
+Accept: application/json
+
+### Related services for Service 1
+GET {{servicesUrl}}/{{serviceId}}/related?limit=8
+Accept: application/json
+
+### Service images for Service 1
+GET {{servicesUrl}}/{{serviceId}}/images
+Accept: application/json
+
+### Services by provider 1
+GET {{servicesUrl}}/providers/{{providerId}}/services?page=1&limit=10
+Accept: application/json
+
+### Price range on UoN campus
+GET {{servicesUrl}}/price-range?campusId={{campusId}}
+Accept: application/json
+
+### Category counts on UoN campus
+GET {{servicesUrl}}/category-counts?campusId={{campusId}}
+Accept: application/json
+
+
+###############################################################
+# F. USER — VALIDATION / UPDATE / IMAGES / STATUS
+#    Log back in as the user first.
+###############################################################
+
+### LOGIN USER
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "{{userIdentifier}}",
+  "password": "{{userPassword}}"
+}
+
+### Create provider — invalid coordinates -> 400
+POST {{servicesUrl}}/providers
+Content-Type: application/json
+
+{
+  "campusId": "{{campusId}}",
+  "name": "Bad Coordinates Co",
+  "latitude": 200,
+  "longitude": 36.8219
+}
+
+### Create provider — only latitude -> 400
+POST {{servicesUrl}}/providers
+Content-Type: application/json
+
+{
+  "campusId": "{{campusId}}",
+  "name": "Half Coordinates Co",
+  "latitude": -1.2921
+}
+
+### Create provider — marketplace category -> 400
+POST {{servicesUrl}}/providers
+Content-Type: application/json
+
+{
+  "campusId": "{{campusId}}",
+  "name": "Wrong Category Co",
+  "categoryId": "{{marketplaceCategoryId}}"
+}
+
+### Create provider — invalid phone -> 400
+POST {{servicesUrl}}/providers
+Content-Type: application/json
+
+{
+  "campusId": "{{campusId}}",
+  "name": "Bad Phone Co",
+  "phone": "12345"
+}
+
+### Update provider 1 -> 200
+PATCH {{servicesUrl}}/providers/{{providerId}}
+Content-Type: application/json
+
+{
+  "description": "Now with beard trims and hair treatments.",
+  "address": "Student Centre, Block B, Room 14",
+  "latitude": -1.2794,
+  "longitude": 36.8168
+}
+
+### Update provider — empty body -> 400
+PATCH {{servicesUrl}}/providers/{{providerId}}
+Content-Type: application/json
+
+{}
+
+### Update provider — protected field -> 400
+PATCH {{servicesUrl}}/providers/{{providerId}}
+Content-Type: application/json
+
+{ "isVerified": true }
+
+### Create service — short description -> 400
+POST {{servicesUrl}}
+Content-Type: application/json
+
+{
+  "providerId": "{{providerId}}",
+  "title": "Short",
+  "description": "too short"
+}
+
+### Create service — min > max -> 400
+POST {{servicesUrl}}
+Content-Type: application/json
+
+{
+  "providerId": "{{providerId}}",
+  "title": "Bad price range",
+  "description": "This service has an invalid price range on purpose.",
+  "priceMinKes": 5000,
+  "priceMaxKes": 100
+}
+
+### Create service — invalid image URL -> 400
+POST {{servicesUrl}}
+Content-Type: application/json
+
+{
+  "providerId": "{{providerId}}",
+  "title": "Bad image service",
+  "description": "One image has an invalid URL that the validator rejects.",
+  "images": [{ "url": "not-a-url" }]
+}
+
+### Update service 1 -> 200
+PATCH {{servicesUrl}}/{{serviceId}}
+Content-Type: application/json
+
+{
+  "title": "Men's premium haircut",
+  "description": "Premium cut with wash, scalp massage, and styling."
+}
+
+### Update service price
+PATCH {{servicesUrl}}/{{serviceId}}/price
+Content-Type: application/json
+
+{
+  "priceMinKes": 400,
+  "priceMaxKes": 700,
+  "pricingUnit": "per cut"
+}
+
+### Update service price — min > max -> 400
+PATCH {{servicesUrl}}/{{serviceId}}/price
+Content-Type: application/json
+
+{
+  "priceMinKes": 900,
+  "priceMaxKes": 100
+}
+
+### Toggle service availability — off
+PATCH {{servicesUrl}}/{{serviceId}}/availability
+Content-Type: application/json
+
+{ "isActive": false }
+
+### Toggle service availability — on
+PATCH {{servicesUrl}}/{{serviceId}}/availability
+Content-Type: application/json
+
+{ "isActive": true }
+
+### Add images to service 1
+POST {{servicesUrl}}/{{serviceId}}/images
+Content-Type: application/json
+
+{
+  "images": [
+    { "url": "https://picsum.photos/seed/cut3/800/600" },
+    { "url": "https://picsum.photos/seed/cut4/800/600", "isCover": true }
+  ]
+}
+
+### Set cover image
+# Replace @imageId2 with a real id from the images list above
+PATCH {{servicesUrl}}/{{serviceId}}/images/{{imageId2}}/cover
+Accept: application/json
+
+### Reorder images
+PATCH {{servicesUrl}}/{{serviceId}}/images/reorder
+Content-Type: application/json
+
+{
+  "items": [
+    { "id": "{{imageId}}",  "sortOrder": 1 },
+    { "id": "{{imageId2}}", "sortOrder": 0 }
+  ]
+}
+
+### Remove image
+DELETE {{servicesUrl}}/{{serviceId}}/images/{{imageId}}
+Accept: application/json
+
+### Owner tries the admin route -> 403
+GET {{servicesUrl}}/admin/pending
+Accept: application/json
+
+### Owner tries to approve own service -> 403
+POST {{servicesUrl}}/admin/{{serviceId}}/approve
+Accept: application/json
+
+
+###############################################################
+# G. ADMIN — MODERATION TESTS
+###############################################################
+
+### LOGIN ADMIN
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "{{adminIdentifier}}",
+  "password": "{{adminPassword}}"
+}
+
+### Reject Provider 5 without a reason -> 400
+POST {{servicesUrl}}/providers/{{providerId5}}/reject
+Content-Type: application/json
+
+{}
+
+### Reject Provider 5 with a reason
+POST {{servicesUrl}}/providers/{{providerId5}}/reject
+Content-Type: application/json
+
+{
+  "reason": "Please add a clearer cover photo and a physical address."
+}
+
+### Suspend Provider 3
+POST {{servicesUrl}}/providers/{{providerId3}}/suspend
+Content-Type: application/json
+
+{
+  "reason": "Repeated customer complaints about late pickup."
+}
+
+### Reinstate Provider 3
+POST {{servicesUrl}}/providers/{{providerId3}}/reinstate
+Accept: application/json
+
+### Unverify Provider 4
+POST {{servicesUrl}}/providers/{{providerId4}}/unverify
+Content-Type: application/json
+
+{
+  "reason": "Verification documents expired."
+}
+
+### Bulk approve (skips non-pending)
+POST {{servicesUrl}}/providers/approve-bulk
+Content-Type: application/json
+
+{
+  "providerIds": [
+    "{{providerId}}",
+    "{{providerId2}}",
+    "{{providerId3}}",
+    "{{providerId4}}",
+    "{{providerId5}}"
+  ]
+}
+
+### Reject Service 5 with a reason
+POST {{servicesUrl}}/admin/{{serviceId5}}/reject
+Content-Type: application/json
+
+{
+  "reason": "Please describe the repair turnaround time."
+}
+
+### Suspend Service 4
+POST {{servicesUrl}}/admin/{{serviceId4}}/suspend
+Content-Type: application/json
+
+{
+  "reason": "Reports of unfulfilled bookings."
+}
+
+### Reinstate Service 4
+POST {{servicesUrl}}/admin/{{serviceId4}}/reinstate
+Accept: application/json
+
+### Bulk approve services
+POST {{servicesUrl}}/admin/approve-bulk
+Content-Type: application/json
+
+{
+  "serviceIds": [
+    "{{serviceId}}",
+    "{{serviceId2}}",
+    "{{serviceId3}}",
+    "{{serviceId4}}",
+    "{{serviceId5}}"
+  ]
+}
+
+### Soft-delete Service 3
+DELETE {{servicesUrl}}/{{serviceId3}}
+Content-Type: application/json
+
+{
+  "reason": "Duplicate listing of an existing service."
+}
+
+### Restore Service 3
+POST {{servicesUrl}}/admin/{{serviceId3}}/restore
+Accept: application/json
+
+
+###############################################################
+# H. ADMIN — DELETE / RESTORE PROVIDER (cascades to services)
+###############################################################
+
+### LOGIN ADMIN
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "{{adminIdentifier}}",
+  "password": "{{adminPassword}}"
+}
+
+### Soft-delete Provider 5
+DELETE {{servicesUrl}}/providers/{{providerId5}}
+Content-Type: application/json
+
+{
+  "reason": "Repeated policy violations."
+}
+
+### Restore Provider 5 (goes back to pending)
+POST {{servicesUrl}}/providers/{{providerId5}}/restore
+Accept: application/json
+
+
+###############################################################
+# I. NO LOGIN — AUTH GUARDS (expected 401 / 403)
+###############################################################
+
+### Create provider without a session -> 401
+# @no-cookie-jar
+POST {{servicesUrl}}/providers
+Content-Type: application/json
+
+{ "campusId": "{{campusId}}", "name": "No session" }
+
+### Create service without a session -> 401
+# @no-cookie-jar
+POST {{servicesUrl}}
+Content-Type: application/json
+
+{ "providerId": "{{providerId}}", "title": "Nope", "description": "No session cookie here at all." }
+
+### Admin moderation without a session -> 401 / 403
+# @no-cookie-jar
+POST {{servicesUrl}}/admin/{{serviceId}}/approve
+
+### Admin provider stats without a session -> 401 / 403
+# @no-cookie-jar
+GET {{servicesUrl}}/providers/stats

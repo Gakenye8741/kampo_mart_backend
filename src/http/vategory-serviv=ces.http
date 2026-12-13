@@ -1,0 +1,225 @@
+###############################################################
+#  SERVICE CATEGORIES — CREATE VIA API (no seed needed)
+#  Run top to bottom. Logs in as admin, creates 13 categories.
+###############################################################
+
+@baseUrl = http://localhost:5000/api/categories
+@authUrl = http://localhost:5000/api/auth
+
+# Your admin account
+@adminIdentifier = codewithgakenye@gmail.com
+@adminPassword   = Gakenye123#
+
+
+###############################################################
+# STEP 1 — LOGIN AS ADMIN  (sets the kmp_session cookie)
+###############################################################
+
+### Login admin
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "identifier": "{{adminIdentifier}}",
+  "password": "{{adminPassword}}"
+}
+
+### Confirm session
+GET {{authUrl}}/me
+Accept: application/json
+
+
+###############################################################
+# STEP 2 — CREATE SERVICE CATEGORIES
+###############################################################
+
+### 1. Haircuts & Grooming
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Haircuts & Grooming",
+  "slug": "haircuts-grooming",
+  "type": "service",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=600&q=80",
+  "sortOrder": 0,
+  "isActive": true
+}
+
+### 2. Tutoring & Coaching
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Tutoring & Coaching",
+  "slug": "tutoring-coaching",
+  "type": "service",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=600&q=80",
+  "sortOrder": 1,
+  "isActive": true
+}
+
+### 3. Laundry & Cleaning
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Laundry & Cleaning",
+  "slug": "laundry-cleaning",
+  "type": "service",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1545173168-9f1947eebb7f?w=600&q=80",
+  "sortOrder": 2,
+  "isActive": true
+}
+
+### 4. Printing & Document Services
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Printing & Document Services",
+  "slug": "printing-document-services",
+  "type": "service",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=600&q=80",
+  "sortOrder": 3,
+  "isActive": true
+}
+
+### 5. Photography & Videography
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Photography & Videography",
+  "slug": "photography-videography",
+  "type": "service",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1502920917128-1aa500764cbd?w=600&q=80",
+  "sortOrder": 4,
+  "isActive": true
+}
+
+### 6. Repairs & Maintenance
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Repairs & Maintenance",
+  "slug": "repairs-maintenance",
+  "type": "service",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=600&q=80",
+  "sortOrder": 5,
+  "isActive": true
+}
+
+### 7. Catering & Food Services
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Catering & Food Services",
+  "slug": "catering-food-services",
+  "type": "service",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1555244162-803834f70033?w=600&q=80",
+  "sortOrder": 6,
+  "isActive": true
+}
+
+### 8. Event Planning
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Event Planning",
+  "slug": "event-planning",
+  "type": "service",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=600&q=80",
+  "sortOrder": 7,
+  "isActive": true
+}
+
+### 9. Beauty & Spa
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Beauty & Spa",
+  "slug": "beauty-spa",
+  "type": "service",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=600&q=80",
+  "sortOrder": 8,
+  "isActive": true
+}
+
+### 10. Graphic Design & Branding
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Graphic Design & Branding",
+  "slug": "graphic-design-branding",
+  "type": "service",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1626785774573-4b799315345d?w=600&q=80",
+  "sortOrder": 9,
+  "isActive": true
+}
+
+### 11. Fitness Training
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Fitness Training",
+  "slug": "fitness-training",
+  "type": "service",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&q=80",
+  "sortOrder": 10,
+  "isActive": true
+}
+
+### 12. Car Wash & Auto Services
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Car Wash & Auto Services",
+  "slug": "car-wash-auto-services",
+  "type": "service",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1601362840469-51e4d8d58785?w=600&q=80",
+  "sortOrder": 11,
+  "isActive": true
+}
+
+### 13. Delivery & Errands
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Delivery & Errands",
+  "slug": "delivery-errands",
+  "type": "service",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1615461066841-6116e61058f4?w=600&q=80",
+  "sortOrder": 12,
+  "isActive": true
+}
+
+
+###############################################################
+# STEP 3 — GET THE IDs TO USE IN services.http
+###############################################################
+
+### List all active service categories — COPY THE IDs FROM HERE
+GET {{baseUrl}}/active?type=service&page=1&limit=50
+Accept: application/json
