@@ -246,6 +246,9 @@ export type CreateListingPayload = Pick<
 
 /**
  * Options when creating a listing.
+ *
+ * FIXED: `actor` is now required here so the service can
+ *        enforce campus ownership.
  */
 export interface CreateListingOptions {
   /**
@@ -253,6 +256,11 @@ export interface CreateListingOptions {
    * Intended for trusted sellers or admins.
    */
   autoApprove?: boolean;
+  /**
+   * The caller. Required so the service can enforce that
+   * sellers can only post to their own campus.
+   */
+  actor: ListingActor;
 }
 
 /**
@@ -437,9 +445,26 @@ const normalizePagination = (
 
 /**
  * Escapes LIKE wildcards so user input is matched literally.
+ *
+ * FIXED: pg `ILIKE` does not escape `%` or `_` unless you use
+ *        `ESCAPE '\'`. This helper builds the raw escaped string;
+ *        use `sqlPattern(term)` in the query so Postgres knows
+ *        to treat the backslash as an escape.
  */
 const escapeLike = (value: string): string => {
   return value.replace(/[\\%_]/g, "\\$&");
+};
+
+/**
+ * Builds a `%term%` pattern string safe for use with `ILIKE ESCAPE '\'`.
+ *
+ * FIXED: use with raw `sql` template + `ESCAPE '\'`, NOT with
+ *        drizzle's `ilike()`. Example:
+ *
+ *          sql`${listings.title} ILIKE ${pattern} ESCAPE '\\'`
+ */
+const sqlPattern = (value: string): string => {
+  return `%${escapeLike(value)}%`;
 };
 
 /**
@@ -538,16 +563,33 @@ const cleanLocation = (
   return value;
 };
 
+/**
+ * FIXED: Normalizes Kenyan phone numbers to 254XXXXXXXXX.
+ *        Required for WhatsApp and M-Pesa integrations.
+ */
 const cleanPhone = (
   phone: string | null | undefined
 ): string | null | undefined => {
   if (phone === undefined) return undefined;
   if (phone === null || !phone.trim()) return null;
 
-  const value = phone.replace(/[\s-]/g, "");
+  let value = phone.replace(/[\s-]/g, "");
 
-  if (!/^\+?\d{9,15}$/.test(value)) {
-    throw new Error("Please provide a valid phone number");
+  // 07XXXXXXXX -> 2547XXXXXXXX
+  if (/^0[17]\d{8}$/.test(value)) {
+    value = "254" + value.slice(1);
+  }
+  // +2547XXXXXXXX -> 2547XXXXXXXX
+  else if (/^\+254[17]\d{8}$/.test(value)) {
+    value = value.slice(1);
+  }
+  // 7XXXXXXXX or 1XXXXXXXX -> 2547XXXXXXXX or 2541XXXXXXXX
+  else if (/^[17]\d{8}$/.test(value)) {
+    value = "254" + value;
+  }
+
+  if (!/^254[17]\d{8}$/.test(value)) {
+    throw new Error("Please provide a valid Kenyan phone number");
   }
 
   return value;
@@ -713,6 +755,9 @@ const resolveCategoryIds = async (
 
 /**
  * Builds reusable listing filters.
+ *
+ * FIXED: search and location use `ILIKE ... ESCAPE '\'`
+ *        so `%` and `_` in user input are matched literally.
  */
 const buildListingConditions = (
   filters: Partial<ListListingsFilters>,
@@ -742,12 +787,12 @@ const buildListingConditions = (
   }
 
   if (search?.trim()) {
-    const searchTerm = `%${escapeLike(search.trim())}%`;
+    const pattern = sqlPattern(search.trim());
 
     const searchCondition = or(
-      ilike(listings.title, searchTerm),
-      ilike(listings.description, searchTerm),
-      ilike(listings.location, searchTerm)
+      sql`${listings.title} ILIKE ${pattern} ESCAPE '\\'`,
+      sql`${listings.description} ILIKE ${pattern} ESCAPE '\\'`,
+      sql`${listings.location} ILIKE ${pattern} ESCAPE '\\'`
     );
 
     if (searchCondition) {
@@ -796,8 +841,9 @@ const buildListingConditions = (
   }
 
   if (location?.trim()) {
+    const pattern = sqlPattern(location.trim());
     conditions.push(
-      ilike(listings.location, `%${escapeLike(location.trim())}%`)
+      sql`${listings.location} ILIKE ${pattern} ESCAPE '\\'`
     );
   }
 
@@ -833,10 +879,8 @@ const getListingSortColumn = (
 /**
  * Builds the ORDER BY list.
  *
- * Defaults:
- * - newest first
- * - title and price sort ascending
- * - optional "boosted first"
+ * FIXED: boostedFirst is skipped when sortBy === "title", so
+ *        a user who explicitly asks for A→Z gets A→Z.
  */
 const getListingOrderBy = (
   filters: Partial<ListListingsFilters>
@@ -850,7 +894,7 @@ const getListingOrderBy = (
 
   const orderBy: SQL[] = [];
 
-  if (filters.boostedFirst) {
+  if (filters.boostedFirst && sortBy !== "title") {
     orderBy.push(desc(activeBoostRank));
   }
 
@@ -962,9 +1006,11 @@ const findListingDetails = (
  * - Validates title, description, price, phone numbers and metadata.
  * - Checks the seller exists and is active.
  * - Checks the campus exists and is active.
+ * - FIXED: Enforces that non-admin sellers can only post to
+ *          their own campus.
  * - Checks the category is an active marketplace category.
  * - Limits open listings per seller.
- * - Blocks duplicate titles posted within 24 hours.
+ * - Blocks duplicate titles posted within 24 hours (exact match).
  * - Defaults contact phone to the seller's phone.
  * - Saves the listing and images in ONE transaction.
  * - Guarantees exactly one cover image.
@@ -973,11 +1019,13 @@ const findListingDetails = (
  * - "draft"   when requested
  * - "pending" by default (awaits admin approval)
  * - "active"  when options.autoApprove is true
+ *
+ * FIXED: `options.actor` is required.
  */
 export const createListingService = async (
   payload: CreateListingPayload,
   images: ListingImageInput[] = [],
-  options: CreateListingOptions = {}
+  options: CreateListingOptions
 ): Promise<ListingDetails> => {
   const title = cleanTitle(payload.title);
   const description = cleanDescription(payload.description);
@@ -995,6 +1043,7 @@ export const createListingService = async (
     ),
     columns: {
       id: true,
+      campusId: true,     // FIXED: need campusId for the campus check
       phone: true,
       isActive: true,
     },
@@ -1018,6 +1067,11 @@ export const createListingService = async (
 
   if (!campus || !campus.isActive) {
     throw new Error("Campus not found or currently unavailable");
+  }
+
+  // FIXED: non-admin sellers can only post to their own campus.
+  if (!isAdminActor(options.actor) && seller.campusId !== payload.campusId) {
+    throw new Error("You can only post listings for your own campus");
   }
 
   if (payload.categoryId) {
@@ -1045,10 +1099,11 @@ export const createListingService = async (
     Date.now() - DUPLICATE_WINDOW_HOURS * 60 * 60 * 1000
   );
 
+  // FIXED: exact match on title (was `ilike` which broke with %/_).
   const duplicate = await db.query.listings.findFirst({
     where: and(
       eq(listings.sellerId, payload.sellerId),
-      ilike(listings.title, escapeLike(title)),
+      eq(listings.title, title),
       isNull(listings.deletedAt),
       inArray(listings.status, OPEN_LISTING_STATUSES),
       gte(listings.createdAt, duplicateSince)
@@ -1066,6 +1121,9 @@ export const createListingService = async (
 
   const requestedStatus = payload.status ?? "pending";
 
+  // Auto-approve only upgrades "pending" to "active".
+  // A client asking for "draft" is respected — draft means "private",
+  // not "waiting for review".
   const status: ListingStatus =
     requestedStatus === "pending" && options.autoApprove
       ? "active"
@@ -1376,7 +1434,10 @@ export const getPublicListingsService = async (
 /**
  * Searches the public marketplace.
  *
- * Returns paginated ACTIVE listings.
+ * FIXED: search only returns ACTIVE listings (not sold).
+ *        Previously this went through getPublicListingsService,
+ *        which includes sold. Sellers searching for a product
+ *        don't want to see "SOLD" items cluttering results.
  */
 export const searchListingsService = async (
   search: string,
@@ -1386,9 +1447,12 @@ export const searchListingsService = async (
     throw new Error("Search term is required");
   }
 
-  return getPublicListingsService({
+  return listListingsService({
     ...filters,
     search,
+    status: "active",
+    includeDeleted: false,
+    boostedFirst: true,
   });
 };
 
@@ -1574,6 +1638,11 @@ export const getPopularListingsService = async (
  *
  * Same campus and same category, newest first,
  * excluding the listing itself.
+ *
+ * FIXED: If the same-campus pool has fewer than `limit` results,
+ *        the gap is filled with same-category listings from
+ *        other campuses. This prevents an empty "Related" row
+ *        on small campuses.
  */
 export const getRelatedListingsService = async (
   listingId: string,
@@ -1585,7 +1654,7 @@ export const getRelatedListingsService = async (
     return [];
   }
 
-  const result = await listListingsService({
+  const local = await listListingsService({
     campusId: listing.campusId,
     categoryId: listing.categoryId,
     includeSubcategories: false,
@@ -1597,7 +1666,23 @@ export const getRelatedListingsService = async (
     page: 1,
   });
 
-  return result.data;
+  if (local.data.length >= limit) {
+    return local.data;
+  }
+
+  // Fallback — fill the gap from other campuses.
+  const global = await listListingsService({
+    categoryId: listing.categoryId,
+    includeSubcategories: false,
+    status: "active",
+    excludeId: listing.id,
+    sortBy: "createdAt",
+    sortOrder: "desc",
+    limit: limit - local.data.length,
+    page: 1,
+  });
+
+  return [...local.data, ...global.data];
 };
 
 /* =========================================================
@@ -2107,6 +2192,10 @@ export const expireOutdatedListingsService = async (
  *
  * Called by the boosts / payments module after a successful payment.
  * Only active listings can be boosted.
+ *
+ * NOTE: If a boost already exists, this call EXTENDS it
+ * (new expiry overrides old). Payments module is responsible
+ * for charging correctly for extensions.
  */
 export const activateListingBoostService = async (
   id: string,
@@ -2475,9 +2564,9 @@ export const reorderListingImagesService = async (
  *
  * Rules:
  * - Only the seller or an admin can delete.
- * - A listing with a pending or reserved trade deal cannot be
- *   deleted until the trade is completed or cancelled
- *   (admins can override).
+ * - FIXED: A listing with a pending, reserved or DISPUTED trade
+ *          deal cannot be deleted until the trade is completed
+ *          or cancelled (admins can override).
  * - When an admin deletes someone else's listing, a moderation
  *   action is recorded.
  */
@@ -2499,7 +2588,7 @@ export const deleteListingService = async (
       .where(
         and(
           eq(tradeDeals.listingId, id),
-          inArray(tradeDeals.status, ["pending", "reserved"])
+          inArray(tradeDeals.status, ["pending", "reserved", "disputed"])
         )
       );
 
@@ -2876,6 +2965,9 @@ export const getListingPriceRangeService = async (
 /**
  * Counts active listings per category.
  *
+ * FIXED: Listings with `categoryId: null` are excluded
+ *        so the UI does not render an "Uncategorized (N)" chip.
+ *
  * Useful for showing "Phones (24)" next to each category.
  */
 export const getListingCountsByCategoryService = async (
@@ -2884,6 +2976,7 @@ export const getListingCountsByCategoryService = async (
   const conditions: SQL[] = [
     isNull(listings.deletedAt),
     eq(listings.status, "active"),
+    isNotNull(listings.categoryId),    // FIXED
   ];
 
   if (campusId) {

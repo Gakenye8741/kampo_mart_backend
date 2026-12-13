@@ -81,6 +81,11 @@ const listingsRouter = Router();
  *
  * Ownership ("only the seller or an admin") is enforced by the
  * service layer, so anyAuthenticatedUser is enough on seller routes.
+ *
+ * FIXED: The public feed (GET /) and search (GET /search) now require
+ *        a campus context. That is enforced in the controller (it
+ *        falls back to the signed-in user's campus and returns 400
+ *        if neither is available) — no middleware change needed here.
  */
 
 /* =========================================================

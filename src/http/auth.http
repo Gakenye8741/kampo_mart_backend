@@ -17,9 +17,15 @@
 ### Paste the OTP you receive in your email here.
 @otp = 627605
 
-### Seed admin (created via `pnpm seed`) — used for the gated admin call.
+### Seed admin (created via `pnpm seed`) — used for gated admin calls
+### AND for the categories file. Keep these in sync.
 @adminEmail = admin@kampomarket.test
 @adminPassword = ChangeMe123!
+
+### Seed business user (sign up via the block below if missing).
+### Used for the categories suggestion workflow.
+@businessEmail = programminggakenye@gmail.com
+@businessPassword = Gakenye123#
 
 
 # ==========================================================
@@ -44,17 +50,17 @@ Content-Type: application/json
 
 ###
 
-### SIGNUP — business
+### SIGNUP — business (used for the categories suggestion workflow)
 POST {{baseUrl}}/signup
 Content-Type: application/json
 
 {
-  "fullName": "Business One",
+  "fullName": "Stack Group",
   "phone": "0712345671",
-  "email": "business1@kampomarket.test",
+  "email": "{{businessEmail}}",
   "campusId": "{{testCampusId}}",
   "role": "business",
-  "password": "{{testPassword}}"
+  "password": "{{businessPassword}}"
 }
 
 ###
@@ -130,7 +136,6 @@ Content-Type: application/json
 
 # ==========================================================
 # VERIFY + LOGIN FLOW — uses the FIRST signed-up user
-# (student1@kampomarket.test / 0712345670)
 # ==========================================================
 
 ### VERIFY EMAIL
@@ -176,6 +181,28 @@ Content-Type: application/json
   "password": "wrong-password"
 }
 
+###
+
+### LOGIN AS SEED ADMIN (sets kmp_session cookie — required for admin category routes)
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "identifier": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+###
+
+### LOGIN AS BUSINESS USER (sets kmp_session cookie — required for /categories/suggest)
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "identifier": "{{businessEmail}}",
+  "password": "{{businessPassword}}"
+}
+
 
 # ==========================================================
 # AUTHENTICATED — requires kmp_session cookie
@@ -208,7 +235,7 @@ Content-Type: application/json
 
 ###
 
-### LOGOUT (current session)
+### LOGOUT (current session — clears kmp_session)
 POST {{baseUrl}}/logout
 
 ###
@@ -278,20 +305,9 @@ Content-Type: application/json
 
 # ==========================================================
 # ADMIN — seed admin must be logged in first
-# 1) POST /login with the seed admin below
+# 1) POST /login with the seed admin above
 # 2) Then POST /admin/register
 # ==========================================================
-
-### LOGIN AS SEED ADMIN (sets cookie)
-POST {{baseUrl}}/login
-Content-Type: application/json
-
-{
-  "identifier": "{{adminEmail}}",
-  "password": "{{adminPassword}}"
-}
-
-###
 
 ### ADMIN — CREATE ADMIN #2
 POST {{baseUrl}}/admin/register

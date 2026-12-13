@@ -5,17 +5,16 @@
 
 @baseUrl = http://localhost:5000/api/campuses
 
-@campusId = 3ec8828e-58f9-43e5-9aad-10bc110ac676
+@campusId = 11b20c5e-a18d-42d1-9985-e5b445f94eed
 @campusSlug = university-of-nairobi
 @campusName = University of Nairobi
 @county = Nairobi
 @town = Nairobi
 
 ### =========================================================
-### 1. CREATE CAMPUS (ADMIN)
+### 2. CREATE CAMPUS (ADMIN) - University of Nairobi
 ### =========================================================
-
-POST {{baseUrl}}
+POST {{baseUrl}}/
 Content-Type: application/json
 
 {
@@ -29,7 +28,136 @@ Content-Type: application/json
 }
 
 ### =========================================================
-### 2. GET ALL CAMPUSES (ADMIN)
+### CREATE CAMPUS - Laikipia University
+### =========================================================
+POST {{baseUrl}}/
+Content-Type: application/json
+
+{
+  "name": "Laikipia University",
+  "slug": "laikipia-university",
+  "county": "Laikipia",
+  "town": "Nyahururu",
+  "address": "P.O. Box 1100-20300, Nyahururu, Laikipia County",
+  "logoUrl": "https://example.com/logos/laikipia.png",
+  "isActive": true
+}
+
+### =========================================================
+### 3. CREATE CAMPUS - Kenyatta University
+### =========================================================
+POST {{baseUrl}}/
+Content-Type: application/json
+
+{
+  "name": "Kenyatta University",
+  "slug": "kenyatta-university",
+  "county": "Kiambu",
+  "town": "Ruiru",
+  "address": "Thika Road, Ruiru",
+  "logoUrl": "https://example.com/logos/ku.png",
+  "isActive": true
+}
+
+### =========================================================
+### 4. CREATE CAMPUS - Moi University
+### =========================================================
+POST {{baseUrl}}/
+Content-Type: application/json
+
+{
+  "name": "Moi University",
+  "slug": "moi-university",
+  "county": "Uasin Gishu",
+  "town": "Eldoret",
+  "address": "Kesses, Eldoret",
+  "logoUrl": "https://example.com/logos/moi.png",
+  "isActive": true
+}
+
+### =========================================================
+### 5. CREATE CAMPUS - JKUAT
+### =========================================================
+POST {{baseUrl}}/
+Content-Type: application/json
+
+{
+  "name": "Jomo Kenyatta University of Agriculture and Technology",
+  "slug": "jkuat",
+  "county": "Kiambu",
+  "town": "Juja",
+  "address": "Juja, Kiambu",
+  "logoUrl": "https://example.com/logos/jkuat.png",
+  "isActive": true
+}
+
+### =========================================================
+### 6. CREATE CAMPUS - Strathmore University
+### =========================================================
+POST {{baseUrl}}/
+Content-Type: application/json
+
+{
+  "name": "Strathmore University",
+  "slug": "strathmore-university",
+  "county": "Nairobi",
+  "town": "Nairobi",
+  "address": "Ole Sangale Road, Madaraka",
+  "logoUrl": "https://example.com/logos/strathmore.png",
+  "isActive": true
+}
+
+### =========================================================
+### 7. CREATE CAMPUS - Egerton University
+### =========================================================
+POST {{baseUrl}}/
+Content-Type: application/json
+
+{
+  "name": "Egerton University",
+  "slug": "egerton-university",
+  "county": "Nakuru",
+  "town": "Njoro",
+  "address": "Njoro, Nakuru",
+  "logoUrl": "https://example.com/logos/egerton.png",
+  "isActive": true
+}
+
+### =========================================================
+### 8. CREATE CAMPUS - Maseno University
+### =========================================================
+POST {{baseUrl}}/
+Content-Type: application/json
+
+{
+  "name": "Maseno University",
+  "slug": "maseno-university",
+  "county": "Kisumu",
+  "town": "Maseno",
+  "address": "Maseno, Kisumu",
+  "logoUrl": "https://example.com/logos/maseno.png",
+  "isActive": true
+}
+
+### =========================================================
+### 9. CREATE CAMPUS - Technical University of Kenya
+### =========================================================
+POST {{baseUrl}}/
+Content-Type: application/json
+
+{
+  "name": "Technical University of Kenya",
+  "slug": "technical-university-of-kenya",
+  "county": "Nairobi",
+  "town": "Nairobi",
+  "address": "Haile Selassie Avenue, Nairobi",
+  "logoUrl": "https://example.com/logos/tuk.png",
+  "isActive": true
+}
+
+
+### =========================================================
+### 2. GET ALL  (ADMIN)
 ### =========================================================
 
 GET {{baseUrl}}?page=1&limit=10&sortBy=name&sortOrder=asc

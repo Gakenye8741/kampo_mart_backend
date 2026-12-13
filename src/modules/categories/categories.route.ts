@@ -1,5 +1,5 @@
+// categories.router.ts
 import { Router } from "express";
-
 
 import {
     createCategory,
@@ -40,6 +40,13 @@ import {
     getInactiveCategoryCount,
     getRootCategoryCount,
     getCategoryTypes,
+    // NEW — suggestion workflow
+    suggestCategory,
+    listMySuggestions,
+    listPendingSuggestions,
+    getPendingSuggestionCount,
+    approveCategorySuggestion,
+    rejectCategorySuggestion,
 } from "./categories.controller";
 import { adminAuth } from "../../middlewares/auth.middleware";
 
@@ -48,9 +55,10 @@ const categoryRouter = Router();
 /**
  * ROUTE ORDER MATTERS.
  *
- * Static paths (/active, /tree, /stats, ...) are declared
- * BEFORE the dynamic "/:id" paths. Otherwise Express would
- * treat words like "tree" or "stats" as category IDs.
+ * Static paths (/active, /tree, /stats, /admin/suggestions, ...)
+ * MUST be declared before the dynamic "/:id" paths. Otherwise
+ * Express would treat words like "tree", "suggest" or "admin"
+ * as category IDs.
  *
  * Mounted in app as:
  *   app.use("/api/categories", categoryRouter);
@@ -100,6 +108,61 @@ categoryRouter.get("/types", getCategoryTypes);
 
 // GET /api/categories/type/:type
 categoryRouter.get("/type/:type", getCategoriesByType);
+
+/* =========================================================
+   BUSINESS USER ROUTES  (authenticated, non-admin)
+   A business person can suggest a category and track
+   the status of their own suggestions.
+========================================================= */
+
+/**
+ * These use adminAuth for now if you only have one auth
+ * middleware. If you have a general `auth` middleware that
+ * accepts any signed-in user (admin or business), swap it in.
+ *
+ * Suggested mount order:
+ *   POST   /api/categories/suggest
+ *   GET    /api/categories/my-suggestions
+ */
+
+// POST /api/categories/suggest
+categoryRouter.post("/suggest", adminAuth, suggestCategory);
+
+// GET /api/categories/my-suggestions?page=1&limit=20
+categoryRouter.get("/my-suggestions", adminAuth, listMySuggestions);
+
+/* =========================================================
+   ADMIN ROUTES — SUGGESTION REVIEW
+   (must come BEFORE /:id dynamic routes)
+========================================================= */
+
+// GET /api/categories/admin/suggestions/count  (badge)
+categoryRouter.get(
+    "/admin/suggestions/count",
+    adminAuth,
+    getPendingSuggestionCount
+);
+
+// GET /api/categories/admin/suggestions?page=1&limit=20
+categoryRouter.get(
+    "/admin/suggestions",
+    adminAuth,
+    listPendingSuggestions
+);
+
+// PATCH /api/categories/admin/suggestions/:id/approve
+categoryRouter.patch(
+    "/admin/suggestions/:id/approve",
+    adminAuth,
+    approveCategorySuggestion
+);
+
+// PATCH /api/categories/admin/suggestions/:id/reject
+categoryRouter.patch(
+    "/admin/suggestions/:id/reject",
+    adminAuth,
+    rejectCategorySuggestion
+);
 
 /* =========================================================
    ADMIN ROUTES — STATIC PATHS

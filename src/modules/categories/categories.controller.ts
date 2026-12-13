@@ -1,3 +1,4 @@
+// categories.controller.ts
 import type { RequestHandler } from "express";
 
 import {
@@ -36,6 +37,12 @@ import {
     countRootCategoriesService,
     getCategoryStatsService,
     getCategoryTypesService,
+    // NEW — suggestion workflow
+    suggestCategoryService,
+    approveCategorySuggestionService,
+    rejectCategorySuggestionService,
+    listPendingSuggestionsService,
+    listUserSuggestionsService,
 } from "./categories.service";
 
 import {
@@ -54,6 +61,10 @@ import {
     reorderCategoriesValidator,
     updateCategoryStatusValidator,
     deactivateCategoryValidator,
+    // NEW — suggestion workflow
+    suggestCategoryValidator,
+    approveCategorySuggestionValidator,
+    rejectCategorySuggestionValidator,
 } from "../../validators/categories.validator";
 
 /* =========================================================
@@ -109,13 +120,6 @@ const isDuplicateError = (error: unknown): boolean => {
 /**
  * Maps the business-rule errors thrown by the category
  * service to the right HTTP status.
- *
- * - "... not found"                       -> 404
- * - "already exists / already using"      -> 409
- * - "... in use ..."                      -> 409
- * - invalid parent, depth, empty input    -> 400
- *
- * Returns null for unexpected errors (handled as 500).
  */
 const getServiceErrorStatus = (error: unknown): number | null => {
     if (!(error instanceof Error)) {
@@ -133,7 +137,7 @@ const getServiceErrorStatus = (error: unknown): number | null => {
     }
 
     if (
-        /own parent|must match|descendants|levels deep|is required|cannot be empty|No category information|No categories provided/i.test(
+        /own parent|must match|descendants|levels deep|is required|cannot be empty|No category information|No categories provided|Only pending suggestions/i.test(
             message
         )
     ) {
@@ -143,13 +147,6 @@ const getServiceErrorStatus = (error: unknown): number | null => {
     return null;
 };
 
-/**
- * Shared catch-block handler.
- *
- * 1. Database unique violation  -> 409 (duplicateMessage)
- * 2. Known service rule errors  -> 400 / 404 / 409 (service message)
- * 3. Anything else              -> 500 (fallbackMessage)
- */
 const handleControllerError = (
     res: Parameters<RequestHandler>[1],
     error: unknown,
@@ -167,6 +164,16 @@ const handleControllerError = (
     }
 
     return sendError(res, 500, fallbackMessage);
+};
+
+/**
+ * Extracts the authenticated user ID from the request.
+ * Assumes your auth middleware sets `req.user = { id }`.
+ * Adjust the path if your setup differs.
+ */
+const getAuthUserId = (req: Parameters<RequestHandler>[0]): string | null => {
+    const user = (req as { user?: { id?: string } }).user;
+    return user?.id ?? null;
 };
 
 /* =========================================================
@@ -189,7 +196,6 @@ export const createCategory: RequestHandler = async (req, res) => {
 
         const categoryData = validation.data;
 
-        // Slug is optional on the request. Generate a unique one from the name.
         const slug =
             categoryData.slug ??
             (await generateCategorySlugService(categoryData.name));
@@ -221,6 +227,287 @@ export const createCategory: RequestHandler = async (req, res) => {
             error,
             "Something went wrong while creating this category. Please try again later.",
             "A category with this URL slug already exists. Please use different details."
+        );
+    }
+};
+
+/* =========================================================
+   SUGGEST CATEGORY  (BUSINESS PERSON)
+   POST /api/categories/suggest
+========================================================= */
+
+/**
+ * Business person suggests a new category.
+ *
+ * Rules:
+ * - Requires authentication (req.user.id).
+ * - Always created as pending + inactive.
+ * - Admins review via /admin/categories/suggestions.
+ */
+export const suggestCategory: RequestHandler = async (req, res) => {
+    try {
+        const userId = getAuthUserId(req);
+
+        if (!userId) {
+            return sendError(
+                res,
+                401,
+                "You need to be signed in to suggest a category."
+            );
+        }
+
+        const validation = suggestCategoryValidator.safeParse(req.body);
+
+        if (!validation.success) {
+            return sendError(
+                res,
+                400,
+                "Please review your category suggestion. Some fields are invalid.",
+                validation.error.flatten()
+            );
+        }
+
+        const { name, type, parentId, iconUrl, note } = validation.data;
+
+        const suggestion = await suggestCategoryService({
+            name,
+            type,
+            parentId: parentId ?? null,
+            iconUrl: iconUrl ?? null,
+            note,
+            suggestedBy: userId,
+        });
+
+        return sendSuccess(
+            res,
+            201,
+            `Thanks! Your suggestion for "${suggestion.name}" has been submitted to KampoMarket admins for review. You'll be notified once it is reviewed.`,
+            { category: suggestion }
+        );
+    } catch (error) {
+        console.error("Suggest category error:", error);
+
+        return handleControllerError(
+            res,
+            error,
+            "We couldn't submit your category suggestion. Please try again later.",
+            "A category with this name and URL already exists. Please use the existing one."
+        );
+    }
+};
+
+/* =========================================================
+   LIST PENDING SUGGESTIONS  (ADMIN)
+   GET /api/categories/admin/suggestions?page=1&limit=20
+========================================================= */
+
+export const listPendingSuggestions: RequestHandler = async (req, res) => {
+    try {
+        const page = Number(req.query.page ?? 1);
+        const limit = Number(req.query.limit ?? 20);
+
+        const result = await listPendingSuggestionsService(page, limit);
+        const total = result.pagination.total;
+
+        return sendSuccess(
+            res,
+            200,
+            total > 0
+                ? `You have ${total} pending categor${total === 1 ? "y" : "ies"} suggestion${total === 1 ? "" : "s"} awaiting review.`
+                : "There are no pending category suggestions right now.",
+            {
+                suggestions: result.data,
+                count: total,
+                pagination: result.pagination,
+            }
+        );
+    } catch (error) {
+        console.error("List pending suggestions error:", error);
+
+        return sendError(
+            res,
+            500,
+            "We couldn't load the category suggestions right now. Please try again later."
+        );
+    }
+};
+
+/* =========================================================
+   LIST MY SUGGESTIONS  (BUSINESS PERSON)
+   GET /api/categories/my-suggestions?page=1&limit=20
+========================================================= */
+
+export const listMySuggestions: RequestHandler = async (req, res) => {
+    try {
+        const userId = getAuthUserId(req);
+
+        if (!userId) {
+            return sendError(
+                res,
+                401,
+                "You need to be signed in to view your category suggestions."
+            );
+        }
+
+        const page = Number(req.query.page ?? 1);
+        const limit = Number(req.query.limit ?? 20);
+
+        const result = await listUserSuggestionsService(userId, page, limit);
+        const total = result.pagination.total;
+
+        return sendSuccess(
+            res,
+            200,
+            total > 0
+                ? `You have submitted ${total} category suggestion${total === 1 ? "" : "s"}.`
+                : "You haven't suggested any categories yet.",
+            {
+                suggestions: result.data,
+                count: total,
+                pagination: result.pagination,
+            }
+        );
+    } catch (error) {
+        console.error("List my suggestions error:", error);
+
+        return sendError(
+            res,
+            500,
+            "We couldn't load your category suggestions right now. Please try again later."
+        );
+    }
+};
+
+/* =========================================================
+   APPROVE SUGGESTION  (ADMIN)
+   PATCH /api/categories/admin/suggestions/:id/approve
+========================================================= */
+
+export const approveCategorySuggestion: RequestHandler = async (req, res) => {
+    try {
+        const paramsValidation = categoryIdValidator.safeParse(req.params);
+
+        if (!paramsValidation.success) {
+            return sendError(
+                res,
+                400,
+                "The category ID provided is invalid.",
+                paramsValidation.error.flatten()
+            );
+        }
+
+        const bodyValidation = approveCategorySuggestionValidator.safeParse(
+            req.body ?? {}
+        );
+
+        if (!bodyValidation.success) {
+            return sendError(
+                res,
+                400,
+                "Some of the approval details are invalid.",
+                bodyValidation.error.flatten()
+            );
+        }
+
+        const category = await approveCategorySuggestionService(
+            paramsValidation.data.id,
+            bodyValidation.data
+        );
+
+        return sendSuccess(
+            res,
+            200,
+            `${category.name} has been approved and is now live on KampoMarket.`,
+            { category }
+        );
+    } catch (error) {
+        console.error("Approve category suggestion error:", error);
+
+        return handleControllerError(
+            res,
+            error,
+            "We couldn't approve this suggestion. Please try again later.",
+            "Another category already uses the URL slug you provided."
+        );
+    }
+};
+
+/* =========================================================
+   REJECT SUGGESTION  (ADMIN)
+   PATCH /api/categories/admin/suggestions/:id/reject
+========================================================= */
+
+export const rejectCategorySuggestion: RequestHandler = async (req, res) => {
+    try {
+        const paramsValidation = categoryIdValidator.safeParse(req.params);
+
+        if (!paramsValidation.success) {
+            return sendError(
+                res,
+                400,
+                "The category ID provided is invalid.",
+                paramsValidation.error.flatten()
+            );
+        }
+
+        const bodyValidation = rejectCategorySuggestionValidator.safeParse(
+            req.body ?? {}
+        );
+
+        if (!bodyValidation.success) {
+            return sendError(
+                res,
+                400,
+                "Some of the rejection details are invalid.",
+                bodyValidation.error.flatten()
+            );
+        }
+
+        const category = await rejectCategorySuggestionService(
+            paramsValidation.data.id,
+            bodyValidation.data.reason
+        );
+
+        return sendSuccess(
+            res,
+            200,
+            `The suggestion for "${category.name}" has been rejected. The requester will be notified.`,
+            { category }
+        );
+    } catch (error) {
+        console.error("Reject category suggestion error:", error);
+
+        return handleControllerError(
+            res,
+            error,
+            "We couldn't reject this suggestion. Please try again later."
+        );
+    }
+};
+
+/* =========================================================
+   COUNT PENDING SUGGESTIONS (for badge)
+   GET /api/categories/admin/suggestions/count
+========================================================= */
+
+export const getPendingSuggestionCount: RequestHandler = async (_req, res) => {
+    try {
+        const result = await listPendingSuggestionsService(1, 1);
+        const total = result.pagination.total;
+
+        return sendSuccess(
+            res,
+            200,
+            "Pending suggestion count retrieved successfully.",
+            { count: total }
+        );
+    } catch (error) {
+        console.error("Get pending suggestion count error:", error);
+
+        return sendError(
+            res,
+            500,
+            "Unable to retrieve the pending suggestion count."
         );
     }
 };
@@ -381,7 +668,6 @@ export const getCategoryWithRelationsById: RequestHandler = async (req, res) => 
 /* =========================================================
    GET ACTIVE CATEGORY WITH PARENT & CHILDREN BY ID
    GET /api/categories/active/:id/details
-   (public — hides inactive categories and children)
 ========================================================= */
 
 export const getActiveCategoryWithRelationsById: RequestHandler = async (
@@ -591,7 +877,6 @@ export const getCategoryWithRelationsBySlug: RequestHandler = async (
 /* =========================================================
    GET ACTIVE CATEGORY WITH PARENT & CHILDREN BY SLUG
    GET /api/categories/active/slug/:slug/details
-   (public — hides inactive categories and children)
 ========================================================= */
 
 export const getActiveCategoryWithRelationsBySlug: RequestHandler = async (
@@ -758,7 +1043,6 @@ export const getActiveCategories: RequestHandler = async (req, res) => {
             );
         }
 
-        // The status is fixed by this endpoint, so any isActive filter is ignored.
         const { isActive: _ignored, ...filters } = validation.data;
 
         const result = await getActiveCategoriesService(filters);
@@ -1036,7 +1320,6 @@ export const getCategoryTree: RequestHandler = async (req, res) => {
             );
         }
 
-        // Public endpoint: inactive categories are never exposed.
         const tree = await getCategoryTreeService(validation.data.type, false);
 
         return sendSuccess(
@@ -1425,7 +1708,6 @@ export const activateCategory: RequestHandler = async (req, res) => {
 /* =========================================================
    DEACTIVATE CATEGORY
    PATCH /api/categories/:id/deactivate
-   Body (optional): { "cascade": true }
 ========================================================= */
 
 export const deactivateCategory: RequestHandler = async (req, res) => {

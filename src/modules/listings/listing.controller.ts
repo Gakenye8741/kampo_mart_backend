@@ -354,7 +354,12 @@ export const createListing: RequestHandler = async (req, res) => {
     const listing = await createListingService(
       { ...fields, sellerId: auth.user.id },
       images,
-      { autoApprove: isTrustedSeller(auth.user) }
+      {
+        autoApprove: isTrustedSeller(auth.user),
+        // FIXED: actor is now required so the service can enforce
+        // that non-admin sellers only post to their own campus.
+        actor: auth.actor,
+      }
     );
 
     // Email the seller (drafts are private, so no email for those)
@@ -379,12 +384,30 @@ export const createListing: RequestHandler = async (req, res) => {
    PUBLIC READS
    ========================================================= */
 
+/**
+ * Public marketplace feed.
+ *
+ * FIXED: Now campus-scoped by default.
+ *   - If `campusId` is present in the query, use it.
+ *   - Otherwise fall back to the signed-in user's campus.
+ *   - If neither, return 400 so the app can prompt for a campus.
+ */
 export const getPublicListings: RequestHandler = async (req, res) => {
   try {
     const query = parseOr400(publicListingsQueryValidator, req.query, res);
     if (!query) return;
 
-    const result = await getPublicListingsService(query);
+    const sessionUser = await getSessionUser(req).catch(() => null);
+    const campusId = query.campusId ?? sessionUser?.campusId ?? null;
+
+    if (!campusId) {
+      res.status(400).json({
+        error: "Please select your campus to browse listings.",
+      });
+      return;
+    }
+
+    const result = await getPublicListingsService({ ...query, campusId });
 
     res.status(200).json({ message: "Listings fetched successfully ✅", ...result });
   } catch (error: any) {
@@ -392,13 +415,30 @@ export const getPublicListings: RequestHandler = async (req, res) => {
   }
 };
 
+/**
+ * Public marketplace search.
+ *
+ * FIXED: Same campus fallback as getPublicListings.
+ *        Also, the service already restricts search to `active`
+ *        listings only (no sold).
+ */
 export const searchListings: RequestHandler = async (req, res) => {
   try {
     const query = parseOr400(searchListingsQueryValidator, req.query, res);
     if (!query) return;
 
+    const sessionUser = await getSessionUser(req).catch(() => null);
+    const campusId = query.campusId ?? sessionUser?.campusId ?? null;
+
+    if (!campusId) {
+      res.status(400).json({
+        error: "Please select your campus to search listings.",
+      });
+      return;
+    }
+
     const { search, ...filters } = query;
-    const result = await searchListingsService(search, filters);
+    const result = await searchListingsService(search, { ...filters, campusId });
 
     res.status(200).json({ message: "Search results fetched successfully ✅", ...result });
   } catch (error: any) {

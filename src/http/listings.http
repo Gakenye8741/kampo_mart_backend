@@ -1,163 +1,134 @@
 ###############################################################
-#  KAMPOMARKET — LISTINGS API TESTS
-#  VS Code REST Client Extension (humao.rest-client)
+#  KAMPOMARKET - LISTINGS API TESTS (humao.rest-client)
 #
-#  HOW TO USE
-#  1. Update the test account details and IDs below.
-#  2. Log in as a SELLER before running seller requests.
-#  3. Log in as an ADMIN before running admin requests.
-#  4. The REST Client automatically retains the kmp_session
-#     cookie after successful login.
-#  5. Create a listing first. Its ID will be reused below.
+#  SETUP: create a .env file in the SAME folder as this file
+#  (and add .env to .gitignore):
 #
-#  AUTHENTICATION
-#  Uses the HttpOnly kmp_session cookie.
-#  Do not manually add an Authorization Bearer header.
+#    SELLER_PASSWORD="your-seller-password"
+#    ADMIN_PASSWORD="your-admin-password"
+#
+#  RUN FROM TOP TO BOTTOM. Later requests reuse IDs from earlier
+#  responses. Each "LOGIN" replaces the previous session cookie.
+#
+#  The flow assumes a NORMAL seller. Trusted sellers go live at
+#  once, so "approve" and "reject" will return 400 for them.
 ###############################################################
 
-@listingsUrl = http://localhost:5000/api/listings
+@baseUrl = http://localhost:5000/api
+@listingsUrl = {{baseUrl}}/listings
 
-@baseUrl =  http://localhost:5000/api
-
-### =========================================================
-### TEST ACCOUNT DETAILS
-### =========================================================
-
-@sellerIdentifier = 0712345678
-@sellerPassword = password123
-
+@sellerIdentifier = programminggakenye@gmail.com
+@sellerPassword = Gakenye123#
 @adminIdentifier = codewithgakenye@gmail.com
-@adminPassword = Gakenye123#
+@adminPassword = {{$dotenv ADMIN_PASSWORD}}
 
-### =========================================================
-### DATABASE IDS — REPLACE WITH REAL UUIDs
-### =========================================================
+# campusId MUST be the seller's own campus
+@campusId = c07caa28-2257-4a06-bb4f-ba549a7ba052
+# must be an active "marketplace" category
+@categoryId = 3a7d4990-8691-4e28-abd2-e1de215e5781
+@sellerId = 6610837e-50b5-4b38-9bf7-2746921a355a
 
-@campusId = 3ec8828e-58f9-43e5-9aad-10bc110ac676
-@categoryId = 00000000-0000-4000-8000-000000000000
-@sellerId = 24162968-8018-4eb2-8de6-f49c33d4dc0e
-
-### =========================================================
-### AUTOMATIC RESPONSE REFERENCES
-### =========================================================
-
-@listingId = 687def50-5d0b-4acb-8d1a-8f3373c4e501
-@imageId = 8b844abd-7bf3-47ac-94b9-aa6b2d92b914
-@secondImageId = {{addImages.response.body.data.images[1].id}}
-
-### =========================================================
-### 1. SELLER LOGIN
-### =========================================================
-
-POST http://localhost:5000/api/auth/login
-Content-Type: application/json
-
-{
-  "identifier": "codewithgakenye@gmail.com",
-  "password": "Gakenye123#"
-}
-
-### =========================================================
-### 2. ADMIN LOGIN
-### =========================================================
-
-POST http://localhost:5000/api/auth/login
-Content-Type: application/json
-
-{
-  "identifier": "{{adminIdentifier}}",
-  "password": "{{adminPassword}}"
-}
-
-### =========================================================
-### LISTINGS ENDPOINTS
-### =========================================================
-
+# Filled in automatically
+@listingId = cee560c1-03ab-45e4-886f-3899c703e316
+@draftId = 79e63daa-36ec-4a89-9051-6f5c764bcc34
+@imageId = d73efd0f-fc45-4292-ba24-e99db009b779
+@secondImageId = {{createListing.response.body.listing.images.1.id}}
 
 
 ###############################################################
-# 1. LOGIN AS SELLER
+# A. NO LOGIN (expected failures)
 ###############################################################
 
-### Login (password)
-# Adjust the path if your auth routes are different.
+### Create without a session -> 401
+# @no-cookie-jar
+POST {{listingsUrl}}
+Content-Type: application/json
+
+{ "campusId": "{{campusId}}", "title": "No session", "description": "No session cookie here.", "priceKes": 100 }
+
+### Feed without campusId and without login -> 400
+# @no-cookie-jar
+GET {{listingsUrl}}
+
+### Search without campusId and without login -> 400
+# @no-cookie-jar
+GET {{listingsUrl}}/search?search=iphone
+
+
+###############################################################
+# B. SELLER - LOGIN AND CREATE
+###############################################################
+
+### LOGIN SELLER
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
-{
-  "identifier": "{{sellerIdentifier}}",
-  "password": "{{sellerPassword}}"
-}
+{ "identifier": "{{sellerIdentifier}}", "password": "{{sellerPassword}}" }
 
 ### Who am I?
 GET {{baseUrl}}/auth/me
 
-
-###############################################################
-# 2. LOGIN AS ADMIN (replaces the seller session)
-###############################################################
-
-### Admin login
-POST {{baseUrl}}/auth/login
-Content-Type: application/json
-
-{
-  "identifier": "{{adminIdentifier}}",
-  "password": "{{adminPassword}}"
-}
-
-
-###############################################################
-# 3. SELLER — CREATE  (log in as seller first)
-###############################################################
-
-### Create listing (goes to "pending", or "active" for trusted sellers)
+### Create listing -> 201 (pending)
 # @name createListing
 POST {{listingsUrl}}
 Content-Type: application/json
 
 {
   "campusId": "{{campusId}}",
-  "categoryId": "764f17d3-158c-4753-afa5-7958354d84cb",
-  "title": "iPhone 12 128GB - Like New",
-  "description": "Used for one year, always in a case. Battery health 89%. Comes with the original charger and box.",
+  "categoryId": "{{categoryId}}",
+  "title": "iPhone 12 128GB - Like New {{$randomInt 1000 9999}}",
+  "description": "Used for one year, always in a case. Battery health 89%. Comes with charger and box.",
   "priceKes": 45000,
   "isNegotiable": true,
   "condition": "like_new",
   "location": "Main Gate, Hostel Block B",
   "contactPhone": "0712345678",
   "contactWhatsapp": "0712345678",
-  "metadata": { "brand": "Apple", "storage": "128GB" },
   "images": [
     { "url": "https://picsum.photos/seed/phone1/800/600", "isCover": true },
     { "url": "https://picsum.photos/seed/phone2/800/600" }
   ]
 }
 
-### Create as DRAFT (no email is sent for drafts)
+###
 POST {{listingsUrl}}
 Content-Type: application/json
 
 {
   "campusId": "{{campusId}}",
-  "title": "Study desk and chair set",
+  "title": "Study Desk and Chair {{$randomInt 1000 9999}}",
+  "description": "Strong wooden desk with a comfortable chair. Buyer picks it up.",
+  "priceKes": 3500,
+  "isNegotiable": true,
+  "condition": "good",
+  "location": "Hostel Block A",
+  "contactPhone": "0712345678",
+  "images": [{ "url": "https://picsum.photos/seed/desk/800/600", "isCover": true }]
+}
+
+### Create draft -> 201
+# @name createDraft
+POST {{listingsUrl}}
+Content-Type: application/json
+
+{
+  "campusId": "{{campusId}}",
+  "title": "Study desk and chair {{$randomInt 1000 9999}}",
   "description": "Wooden study desk with a comfortable chair. Pickup only.",
   "priceKes": 6500,
   "status": "draft"
 }
 
-### Create — validation error (title too short, price negative) -> 400
+### Submit the draft (draft -> pending)
+POST {{listingsUrl}}/{{draftId}}/submit
+
+### Validation error -> 400
 POST {{listingsUrl}}
 Content-Type: application/json
 
-{
-  "campusId": "{{campusId}}",
-  "title": "Hi",
-  "description": "short",
-  "priceKes": -5
-}
+{ "campusId": "{{campusId}}", "title": "Hi", "description": "short", "priceKes": -5 }
 
-### Create — protected field is rejected (.strict) -> 400
+### Protected fields -> 400
 POST {{listingsUrl}}
 Content-Type: application/json
 
@@ -170,131 +141,207 @@ Content-Type: application/json
   "isBoosted": true
 }
 
-### Create — not logged in -> 401
-# (Open a private window or clear cookies to test this one.)
+### metadata is not allowed -> 400
 POST {{listingsUrl}}
 Content-Type: application/json
 
-{ "campusId": "{{campusId}}", "title": "No session", "description": "No session cookie here.", "priceKes": 100 }
+{
+  "campusId": "{{campusId}}",
+  "title": "Listing with metadata",
+  "description": "The validator should reject the metadata field.",
+  "priceKes": 1000,
+  "metadata": { "brand": "Apple" }
+}
+
+### Seller publishes a pending listing -> 400
+PATCH {{listingsUrl}}/{{listingId}}/status
+Content-Type: application/json
+
+{ "status": "active" }
+
+### Pending listing is hidden from the public -> 404
+GET {{listingsUrl}}/{{listingId}}
 
 
 ###############################################################
-# 4. SELLER — MY LISTINGS
+# C. SELLER - MY LISTINGS
 ###############################################################
 
 ### My listings
 GET {{listingsUrl}}/me
 
-### My listings — filter by status (comma separated)
+### Filter by status
 GET {{listingsUrl}}/me?status=pending,active&page=1&limit=10
 
-### My listings — only drafts, cheapest first
+### Drafts, cheapest first
 GET {{listingsUrl}}/me?status=draft&sortBy=priceKes&sortOrder=asc
 
-### My listing stats
+### My stats
 GET {{listingsUrl}}/me/stats
 
 ### One of my listings (any status)
 GET {{listingsUrl}}/me/{{listingId}}
 
+### Seller on admin route -> 403
+GET {{listingsUrl}}/admin/pending
+
+### Seller approving -> 403
+POST {{listingsUrl}}/{{listingId}}/approve
+
 
 ###############################################################
-# 5. SELLER — UPDATE
+# D. ADMIN - MODERATION
 ###############################################################
 
-### Update details
-PATCH {{listingsUrl}}/{{listingId}}
+### LOGIN ADMIN
+POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
-{
-  "description": "Used for one year, always in a case. Battery health 89%. Original charger, box and a free screen protector included.",
-  "location": "Library Road, near the main gate"
-}
+{ "identifier": "{{adminIdentifier}}", "password": "{{adminPassword}}" }
 
-### Update title (on a live listing this can send it back to review)
-PATCH {{listingsUrl}}/{{listingId}}
-Content-Type: application/json
+### All listings
+GET {{listingsUrl}}/admin/all?status=pending,active&includeDeleted=false&page=1&limit=20
 
-{
-  "title": "iPhone 12 128GB - Excellent Condition"
-}
+### Filter by seller
+GET {{listingsUrl}}/admin/all?sellerId={{sellerId}}
 
-### Update — empty body -> 400
-PATCH {{listingsUrl}}/{{listingId}}
+### Pending queue
+GET {{listingsUrl}}/admin/pending
+
+### Pending count
+GET {{listingsUrl}}/admin/pending/count
+
+### Stats
+GET {{listingsUrl}}/admin/stats?campusId={{campusId}}
+
+### Approve the iPhone (pending -> active)
+POST {{listingsUrl}}/{{listingId}}/approve
+
+### Reject without a reason -> 400
+POST {{listingsUrl}}/{{draftId}}/reject
 Content-Type: application/json
 
 {}
 
-### Update price only
-PATCH {{listingsUrl}}/{{listingId}}/price
+### Reject the desk
+POST {{listingsUrl}}/{{draftId}}/reject
 Content-Type: application/json
 
-{
-  "priceKes": 52000,
-  "isNegotiable": true
-}
+{ "reason": "Please add clear photos of the item." }
 
-
-###############################################################
-# 6. SELLER — STATUS ACTIONS
-###############################################################
-
-### Submit a draft for review (draft -> pending)
-POST {{listingsUrl}}/{{listingId}}/submit
-
-### Take offline (active -> draft)
-POST {{listingsUrl}}/{{listingId}}/unpublish
-
-### Reserve (active -> reserved)
-POST {{listingsUrl}}/{{listingId}}/reserve
-
-### Make available again (reserved -> active)
-POST {{listingsUrl}}/{{listingId}}/available
-
-### Mark as sold (active | reserved -> sold)  -> sends the "sold" email
-POST {{listingsUrl}}/{{listingId}}/sold
-
-### Relist an expired listing (expired -> active)
-POST {{listingsUrl}}/{{listingId}}/relist
-
-### Generic status change (sellers: allowed transitions only)
-PATCH {{listingsUrl}}/{{listingId}}/status
+### Bulk approve (only pending ones are approved)
+POST {{listingsUrl}}/admin/approve-bulk
 Content-Type: application/json
 
-{
-  "status": "reserved"
-}
+{ "ids": ["{{listingId}}"] }
 
-### Seller tries to publish directly (pending -> active) -> 400
-PATCH {{listingsUrl}}/{{listingId}}/status
+### Boost
+POST {{listingsUrl}}/{{listingId}}/boost
 Content-Type: application/json
 
-{
-  "status": "active"
-}
+{ "boostExpiresAt": "2027-01-31T23:59:59.000Z" }
+
+### Boost in the past -> 400
+POST {{listingsUrl}}/{{listingId}}/boost
+Content-Type: application/json
+
+{ "boostExpiresAt": "2020-01-01T00:00:00.000Z" }
 
 
 ###############################################################
-# 7. SELLER — IMAGES
+# E. PUBLIC READS (listing is now active)
 ###############################################################
 
-### List images (public)
+### Feed
+GET {{listingsUrl}}?campusId={{campusId}}
+
+### Feed with filters
+GET {{listingsUrl}}?campusId={{campusId}}&minPriceKes=1000&maxPriceKes=60000&condition=new,like_new&isNegotiable=true&sortBy=priceKes&sortOrder=asc&page=1&limit=12
+
+### Feed by category
+GET {{listingsUrl}}?campusId={{campusId}}&categoryId={{categoryId}}&includeSubcategories=true
+
+### Boosted only
+GET {{listingsUrl}}?campusId={{campusId}}&isBoosted=true
+
+### Min price above max -> 400
+GET {{listingsUrl}}?campusId={{campusId}}&minPriceKes=500&maxPriceKes=100
+
+### Search
+GET {{listingsUrl}}/search?search=iphone&campusId={{campusId}}
+
+### Search without a term -> 400
+GET {{listingsUrl}}/search?campusId={{campusId}}
+
+### Featured
+GET {{listingsUrl}}/featured?campusId={{campusId}}&limit=10
+
+### Latest
+GET {{listingsUrl}}/latest?campusId={{campusId}}&limit=12
+
+### Popular
+GET {{listingsUrl}}/popular?campusId={{campusId}}&limit=12
+
+### By ids
+GET {{listingsUrl}}/by-ids?ids={{listingId}}
+
+### Price range
+GET {{listingsUrl}}/price-range?campusId={{campusId}}&categoryId={{categoryId}}
+
+### Category counts
+GET {{listingsUrl}}/category-counts?campusId={{campusId}}
+
+### By campus
+GET {{listingsUrl}}/campus/{{campusId}}?page=1&limit=10
+
+### By category (all campuses)
+GET {{listingsUrl}}/category/{{categoryId}}
+
+### By seller
+GET {{listingsUrl}}/seller/{{sellerId}}
+
+### Listing details
+GET {{listingsUrl}}/{{listingId}}
+
+### Related
+GET {{listingsUrl}}/{{listingId}}/related?limit=8
+
+### Images
 GET {{listingsUrl}}/{{listingId}}/images
 
+### Invalid id -> 400
+GET {{listingsUrl}}/not-a-uuid
+
+
+###############################################################
+# F. SELLER - IMAGES, UPDATES, STATUS
+###############################################################
+
+### LOGIN SELLER
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "identifier": "{{sellerIdentifier}}", "password": "{{sellerPassword}}" }
+
 ### Add images
-# @name addImages
 POST {{listingsUrl}}/{{listingId}}/images
 Content-Type: application/json
 
 {
   "images": [
     { "url": "https://picsum.photos/seed/phone3/800/600" },
-    { "url": "https://picsum.photos/seed/phone4/800/600", "isCover": true }
+    { "url": "https://picsum.photos/seed/phone4/800/600" }
   ]
 }
 
+### Invalid image URL -> 400
+POST {{listingsUrl}}/{{listingId}}/images
+Content-Type: application/json
+
+{ "images": [{ "url": "not-a-url" }] }
+
 ### Set cover image
-PATCH {{listingsUrl}}/{{listingId}}/images/{{imageId}}/cover
+PATCH {{listingsUrl}}/{{listingId}}/images/{{secondImageId}}/cover
 
 ### Reorder images
 PUT {{listingsUrl}}/{{listingId}}/images/reorder
@@ -310,183 +357,126 @@ Content-Type: application/json
 ### Remove an image
 DELETE {{listingsUrl}}/{{listingId}}/images/{{imageId}}
 
-### Add an invalid image URL -> 400
-POST {{listingsUrl}}/{{listingId}}/images
+### Update location (stays active)
+PATCH {{listingsUrl}}/{{listingId}}
 Content-Type: application/json
 
-{
-  "images": [ { "url": "not-a-url" } ]
-}
+{ "location": "Library Road, near the main gate" }
 
-
-###############################################################
-# 8. PUBLIC — FEEDS, SEARCH, DETAILS  (no login needed)
-###############################################################
-
-### Public feed
-GET {{listingsUrl}}
-
-### Feed — filtered (campus + price range + condition + negotiable)
-GET {{listingsUrl}}?campusId={{campusId}}&minPriceKes=1000&maxPriceKes=60000&condition=new,like_new&isNegotiable=true&sortBy=priceKes&sortOrder=asc&page=1&limit=12
-
-### Feed — by category (including sub-categories)
-GET {{listingsUrl}}?categoryId={{categoryId}}&includeSubcategories=true
-
-### Feed — only boosted listings
-GET {{listingsUrl}}?isBoosted=true
-
-### Search
-GET {{listingsUrl}}/search?search=iphone
-
-### Search — missing term -> 400
-GET {{listingsUrl}}/search
-
-### Featured (boosted) carousel
-GET {{listingsUrl}}/featured?limit=10
-
-### Latest
-GET {{listingsUrl}}/latest?limit=12
-
-### Popular
-GET {{listingsUrl}}/popular?campusId={{campusId}}&limit=12
-
-### Saved items by ids
-GET {{listingsUrl}}/by-ids?ids={{listingId}}
-
-### Price range for the filter slider
-GET {{listingsUrl}}/price-range?campusId={{campusId}}
-
-### Listing counts per category
-GET {{listingsUrl}}/category-counts?campusId={{campusId}}
-
-### By campus
-GET {{listingsUrl}}/campus/{{campusId}}?page=1&limit=10
-
-### By category
-GET {{listingsUrl}}/category/{{categoryId}}
-
-### By seller (seller profile page)
-GET {{listingsUrl}}/seller/{{sellerId}}
-
-### Listing details (public; only active / reserved / sold are visible)
-GET {{listingsUrl}}/{{listingId}}
-
-### Related listings
-GET {{listingsUrl}}/{{listingId}}/related?limit=8
-
-### Invalid id -> 400
-GET {{listingsUrl}}/not-a-uuid
-
-
-###############################################################
-# 9. SELLER — DELETE
-###############################################################
-
-### Delete my listing (soft delete)
-DELETE {{listingsUrl}}/{{listingId}}
-
-
-###############################################################
-# 10. ADMIN — MODERATION  (log in as admin first, section 2)
-###############################################################
-
-### All listings (any status, optionally deleted ones)
-GET {{listingsUrl}}/admin/all?status=pending,active&includeDeleted=false&page=1&limit=20
-
-### Filter by seller
-GET {{listingsUrl}}/admin/all?sellerId={{sellerId}}
-
-### Pending queue (oldest first)
-GET {{listingsUrl}}/admin/pending
-
-### Pending count
-GET {{listingsUrl}}/admin/pending/count
-
-### Listing stats (optional campus)
-GET {{listingsUrl}}/admin/stats?campusId={{campusId}}
-
-### Approve one  -> sends the "live" email to the seller
-POST {{listingsUrl}}/{{listingId}}/approve
-
-### Reject  -> sends the "not approved" email with the reason
-POST {{listingsUrl}}/{{listingId}}/reject
-Content-Type: application/json
-
-{
-  "reason": "The photos are blurry. Please upload clear pictures of the item."
-}
-
-### Reject — missing reason -> 400
-POST {{listingsUrl}}/{{listingId}}/reject
+### Empty update -> 400
+PATCH {{listingsUrl}}/{{listingId}}
 Content-Type: application/json
 
 {}
 
-### Approve in bulk (max 100)
-POST {{listingsUrl}}/admin/approve-bulk
+### Update price
+PATCH {{listingsUrl}}/{{listingId}}/price
 Content-Type: application/json
 
-{
-  "ids": [
-    "{{listingId}}"
-  ]
-}
+{ "priceKes": 50000, "isNegotiable": true }
 
-### Admin changes any status (removing someone else's listing sends the "removed" email)
-PATCH {{listingsUrl}}/{{listingId}}/status
-Content-Type: application/json
+### Reserve (active -> reserved)
+POST {{listingsUrl}}/{{listingId}}/reserve
 
-{
-  "status": "removed",
-  "reason": "Prohibited item"
-}
+### Available (reserved -> active)
+POST {{listingsUrl}}/{{listingId}}/available
 
-### Admin deletes someone else's listing (records a moderation action + email)
-DELETE {{listingsUrl}}/{{listingId}}
-Content-Type: application/json
+### Unpublish (active -> draft)
+POST {{listingsUrl}}/{{listingId}}/unpublish
 
-{
-  "reason": "Violates marketplace rules"
-}
-
-### Restore a deleted listing (goes back to pending)
-POST {{listingsUrl}}/{{listingId}}/restore
-
-### Permanently delete (must be soft-deleted first)
-DELETE {{listingsUrl}}/{{listingId}}/permanent
+### Submit again (draft -> pending)
+POST {{listingsUrl}}/{{listingId}}/submit
 
 
 ###############################################################
-# 11. ADMIN — BOOSTS
+# G. RE-APPROVAL, EXPIRY AND RELIST
 ###############################################################
 
-### Activate a boost (use a future date)
-POST {{listingsUrl}}/bce5b7fc-ac68-4896-8fd3-6ed99c8b9ac3/boost
+### LOGIN ADMIN
+POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
-{
-  "boostExpiresAt": "2027-01-31T23:59:59.000Z"
-}
+{ "identifier": "{{adminIdentifier}}", "password": "{{adminPassword}}" }
 
-### Boost in the past -> 400
-POST {{listingsUrl}}/{{listingId}}/boost
-Content-Type: application/json
-
-{
-  "boostExpiresAt": "2020-01-01T00:00:00.000Z"
-}
+### Approve again
+POST {{listingsUrl}}/{{listingId}}/approve
 
 ### Remove the boost
 DELETE {{listingsUrl}}/{{listingId}}/boost
 
+### LOGIN SELLER
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
 
-###############################################################
-# 12. PERMISSION CHECKS (expected failures)
-###############################################################
+{ "identifier": "{{sellerIdentifier}}", "password": "{{sellerPassword}}" }
 
-### Seller calling an admin route -> 403
-# (Log in as SELLER first, then send.)
-GET {{listingsUrl}}/admin/pending
+### Update title (goes back to pending)
+PATCH {{listingsUrl}}/{{listingId}}
+Content-Type: application/json
 
-### Seller approving a listing -> 403
+{ "title": "iPhone 12 128GB - Excellent Condition" }
+
+### LOGIN ADMIN
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "identifier": "{{adminIdentifier}}", "password": "{{adminPassword}}" }
+
+### Approve again
 POST {{listingsUrl}}/{{listingId}}/approve
+
+### Force expiry (only admins can do this)
+PATCH {{listingsUrl}}/{{listingId}}/status
+Content-Type: application/json
+
+{ "status": "expired" }
+
+### LOGIN SELLER
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "identifier": "{{sellerIdentifier}}", "password": "{{sellerPassword}}" }
+
+### Relist (expired -> active)
+POST {{listingsUrl}}/{{listingId}}/relist
+
+### Mark as sold
+POST {{listingsUrl}}/{{listingId}}/sold
+
+### Edit a sold listing -> 400
+PATCH {{listingsUrl}}/{{listingId}}/price
+Content-Type: application/json
+
+{ "priceKes": 1000 }
+
+### Seller soft delete
+DELETE {{listingsUrl}}/{{listingId}}
+
+
+###############################################################
+# H. ADMIN - RESTORE, REMOVE, DELETE
+###############################################################
+
+### LOGIN ADMIN
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "identifier": "{{adminIdentifier}}", "password": "{{adminPassword}}" }
+
+### Restore (goes back to pending)
+POST {{listingsUrl}}/{{listingId}}/restore
+
+### Remove with a reason
+PATCH {{listingsUrl}}/{{listingId}}/status
+Content-Type: application/json
+
+{ "status": "removed", "reason": "Prohibited item" }
+
+### Admin soft delete
+DELETE {{listingsUrl}}/{{listingId}}
+Content-Type: application/json
+
+{ "reason": "Violates marketplace rules" }
+
+### Permanent delete
+DELETE {{listingsUrl}}/{{listingId}}/permanent

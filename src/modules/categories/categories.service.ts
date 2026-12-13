@@ -1,3 +1,4 @@
+// categories.service.ts
 import db from "../../drizzle/db";
 import {
   categories,
@@ -36,6 +37,12 @@ import {
 export type CategoryType = TSelectCategory["type"];
 
 /**
+ * Suggestion workflow status.
+ * Mirrors the suggestion_status pgEnum in the schema.
+ */
+export type SuggestionStatus = "pending" | "approved" | "rejected";
+
+/**
  * Supported category sorting fields.
  */
 export type CategorySortBy =
@@ -52,21 +59,20 @@ export type CategorySortOrder = "asc" | "desc";
 /**
  * Category listing filters.
  *
- * Used by:
- * - Admin category management
- * - Marketplace / services / hostels category pickers
- * - Search and filtering interfaces
- *
  * parentId:
  * - undefined  -> any category
  * - null       -> root categories only
  * - string     -> direct children of that parent
+ *
+ * suggestionStatus:
+ * - admin-only filter; omit on public endpoints.
  */
 export interface ListCategoriesFilters {
   search?: string;
   type?: CategoryType;
   parentId?: string | null;
   isActive?: boolean;
+  suggestionStatus?: SuggestionStatus;
 
   page?: number;
   limit?: number;
@@ -96,8 +102,7 @@ export interface PaginatedCategories {
 }
 
 /**
- * Category with its `parent` and `children` relations
- * (from categoriesRelations).
+ * Category with its `parent` and `children` relations.
  */
 export type CategoryWithRelations = TSelectCategory & {
   parent: TSelectCategory | null;
@@ -113,10 +118,7 @@ export type CategoryNode = TSelectCategory & {
 
 /**
  * Allowed category update fields.
- *
- * Prevents clients from changing:
- * - id
- * - createdAt
+ * Prevents clients from changing id / createdAt.
  */
 export type UpdateCategoryPayload = Partial<
   Pick<
@@ -160,7 +162,30 @@ export interface CategoryStats {
   active: number;
   inactive: number;
   roots: number;
+  pendingSuggestions: number;
   byType: Record<string, number>;
+}
+
+/**
+ * Payload for a business person suggesting a category.
+ */
+export interface SuggestCategoryPayload {
+  name: string;
+  type: CategoryType;
+  parentId?: string | null;
+  iconUrl?: string | null;
+  note: string;
+  suggestedBy: string;
+}
+
+/**
+ * Admin overrides when approving a suggestion.
+ */
+export interface ApproveSuggestionPayload {
+  name?: string;
+  slug?: string;
+  parentId?: string | null;
+  sortOrder?: number;
 }
 
 /* =========================================================
@@ -177,17 +202,9 @@ const MAX_CATEGORY_DEPTH = 3;
    INTERNAL HELPERS
    ========================================================= */
 
-/**
- * Normalizes pagination values.
- */
-const normalizePagination = (
-  page?: number,
-  limit?: number
-) => {
+const normalizePagination = (page?: number, limit?: number) => {
   const safePage =
-    Number.isFinite(page) && page
-      ? Math.max(1, Math.floor(page))
-      : 1;
+    Number.isFinite(page) && page ? Math.max(1, Math.floor(page)) : 1;
 
   const safeLimit =
     Number.isFinite(limit) && limit
@@ -201,11 +218,8 @@ const normalizePagination = (
   };
 };
 
-/**
- * Converts any text into a URL-safe slug.
- */
-const slugify = (input: string): string => {
-  return input
+const slugify = (input: string): string =>
+  input
     .toLowerCase()
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -213,95 +227,57 @@ const slugify = (input: string): string => {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 110);
-};
 
-/**
- * Builds reusable category filters.
- */
 const buildCategoryConditions = (
   filters: Partial<ListCategoriesFilters>
 ): SQL[] => {
   const conditions: SQL[] = [];
-
-  const {
-    search,
-    type,
-    parentId,
-    isActive,
-  } = filters;
+  const { search, type, parentId, isActive, suggestionStatus } = filters;
 
   if (search?.trim()) {
     const searchTerm = `%${search.trim()}%`;
-
     const searchCondition = or(
       ilike(categories.name, searchTerm),
       ilike(categories.slug, searchTerm)
     );
-
-    if (searchCondition) {
-      conditions.push(searchCondition);
-    }
+    if (searchCondition) conditions.push(searchCondition);
   }
 
-  if (type) {
-    conditions.push(eq(categories.type, type));
-  }
+  if (type) conditions.push(eq(categories.type, type));
 
-  if (parentId === null) {
-    conditions.push(isNull(categories.parentId));
-  } else if (typeof parentId === "string") {
+  if (parentId === null) conditions.push(isNull(categories.parentId));
+  else if (typeof parentId === "string")
     conditions.push(eq(categories.parentId, parentId));
-  }
 
-  if (isActive !== undefined) {
-    conditions.push(
-      eq(categories.isActive, isActive)
-    );
-  }
+  if (isActive !== undefined)
+    conditions.push(eq(categories.isActive, isActive));
+
+  if (suggestionStatus)
+    conditions.push(eq(categories.suggestionStatus, suggestionStatus));
 
   return conditions;
 };
 
-/**
- * Returns a safe sorting column.
- */
-const getCategorySortColumn = (
-  sortBy: CategorySortBy = "sortOrder"
-) => {
+const getCategorySortColumn = (sortBy: CategorySortBy = "sortOrder") => {
   const columns = {
     name: categories.name,
     sortOrder: categories.sortOrder,
     createdAt: categories.createdAt,
     type: categories.type,
   };
-
   return columns[sortBy] ?? categories.sortOrder;
 };
 
-/**
- * Checks whether a category exists.
- */
 const findCategoryOrThrow = async (
   id: string
 ): Promise<TSelectCategory> => {
   const category = await db.query.categories.findFirst({
     where: eq(categories.id, id),
   });
-
-  if (!category) {
-    throw new Error("Category not found");
-  }
-
+  if (!category) throw new Error("Category not found");
   return category;
 };
 
-/**
- * Walks up the parent chain.
- *
- * Returns: [parent, grandparent, ..., root]
- *
- * Protected against circular data with a visited set.
- */
 const findCategoryAncestors = async (
   id: string
 ): Promise<TSelectCategory[]> => {
@@ -328,15 +304,7 @@ const findCategoryAncestors = async (
   return chain;
 };
 
-/**
- * Returns the number of levels in the subtree under a category.
- *
- * 1 = category has no children
- * 2 = category has children but no grandchildren
- */
-const getCategorySubtreeDepth = async (
-  id: string
-): Promise<number> => {
+const getCategorySubtreeDepth = async (id: string): Promise<number> => {
   let depth = 1;
   let frontier = [id];
   const visited = new Set<string>([id]);
@@ -359,65 +327,43 @@ const getCategorySubtreeDepth = async (
   return depth;
 };
 
-/**
- * Validates a parent category.
- *
- * Rules:
- * - Parent must exist.
- * - Parent must have the same type as the category.
- * - A category cannot be its own parent.
- * - A category cannot be moved under its own descendant.
- * - Nesting cannot exceed MAX_CATEGORY_DEPTH
- *   (including the category's existing children).
- */
 const assertValidParent = async (
   parentId: string,
   type: CategoryType,
   selfId?: string
 ): Promise<void> => {
-  if (selfId && parentId === selfId) {
+  if (selfId && parentId === selfId)
     throw new Error("A category cannot be its own parent");
-  }
 
   const parent = await db.query.categories.findFirst({
     where: eq(categories.id, parentId),
   });
 
-  if (!parent) {
-    throw new Error("Parent category not found");
-  }
+  if (!parent) throw new Error("Parent category not found");
 
-  if (parent.type !== type) {
+  if (parent.type !== type)
     throw new Error(
       `Parent category type (${parent.type}) must match category type (${type})`
     );
-  }
 
   const ancestors = await findCategoryAncestors(parentId);
 
-  if (selfId && ancestors.some((ancestor) => ancestor.id === selfId)) {
+  if (selfId && ancestors.some((ancestor) => ancestor.id === selfId))
     throw new Error(
       "A category cannot be moved under one of its own descendants"
     );
-  }
 
   const parentDepth = ancestors.length + 1;
   const subtreeDepth = selfId
     ? await getCategorySubtreeDepth(selfId)
     : 1;
 
-  const deepestLevel = parentDepth + subtreeDepth;
-
-  if (deepestLevel > MAX_CATEGORY_DEPTH) {
+  if (parentDepth + subtreeDepth > MAX_CATEGORY_DEPTH)
     throw new Error(
       `Categories can only be nested ${MAX_CATEGORY_DEPTH} levels deep`
     );
-  }
 };
 
-/**
- * Builds a nested tree from a flat category list.
- */
 const buildCategoryTree = (
   rows: TSelectCategory[]
 ): CategoryNode[] => {
@@ -430,15 +376,9 @@ const buildCategoryTree = (
   const roots: CategoryNode[] = [];
 
   for (const node of map.values()) {
-    const parent = node.parentId
-      ? map.get(node.parentId)
-      : undefined;
-
-    if (parent) {
-      parent.children.push(node);
-    } else {
-      roots.push(node);
-    }
+    const parent = node.parentId ? map.get(node.parentId) : undefined;
+    if (parent) parent.children.push(node);
+    else roots.push(node);
   }
 
   return roots;
@@ -448,16 +388,6 @@ const buildCategoryTree = (
    CATEGORY — SLUG GENERATION
    ========================================================= */
 
-/**
- * Generates a unique slug from a category name.
- *
- * Example:
- * "Books & Stationery" -> "books-and-stationery"
- * If taken               -> "books-and-stationery-2"
- *
- * Useful when the client only sends a name:
- *   slug: await generateCategorySlugService(name)
- */
 export const generateCategorySlugService = async (
   name: string,
   excludeId?: string
@@ -476,261 +406,337 @@ export const generateCategorySlugService = async (
 };
 
 /* =========================================================
-   CATEGORY — CREATE
+   CATEGORY — CREATE (ADMIN)
    ========================================================= */
 
-/**
- * Creates a new category.
- *
- * Features:
- * - Checks slug availability.
- * - Validates the parent category (exists, same type,
- *   depth limit).
- * - Creates the category record.
- * - Returns the created category.
- *
- * The database unique constraint remains the final
- * protection against simultaneous duplicate inserts.
- */
 export const createCategoryService = async (
   category: TInsertCategory
 ): Promise<TSelectCategory> => {
-  if (!category.name?.trim()) {
+  if (!category.name?.trim())
     throw new Error("Category name is required");
-  }
 
-  const existingSlug = await categorySlugExistsService(
-    category.slug
-  );
+  const existingSlug = await categorySlugExistsService(category.slug);
+  if (existingSlug)
+    throw new Error("A category with this slug already exists");
 
-  if (existingSlug) {
-    throw new Error(
-      "A category with this slug already exists"
-    );
-  }
-
-  if (category.parentId) {
-    await assertValidParent(
-      category.parentId,
-      category.type
-    );
-  }
+  if (category.parentId)
+    await assertValidParent(category.parentId, category.type);
 
   const [newCategory] = await db
     .insert(categories)
     .values({
       ...category,
       name: category.name.trim(),
+      // Admin-created categories are always approved + live.
+      suggestionStatus: "approved",
     })
     .returning();
 
-  if (!newCategory) {
-    throw new Error("Failed to create category");
-  }
-
+  if (!newCategory) throw new Error("Failed to create category");
   return newCategory;
+};
+
+/* =========================================================
+   CATEGORY — SUGGEST (BUSINESS PEOPLE)
+   ========================================================= */
+
+/**
+ * Business person suggests a new category.
+ *
+ * Always created with:
+ * - isActive = false       (hidden from public pickers)
+ * - suggestionStatus = 'pending'
+ * - suggestedBy = userId
+ *
+ * Admin review is required before it goes live.
+ */
+export const suggestCategoryService = async (
+  payload: SuggestCategoryPayload
+): Promise<TSelectCategory> => {
+  if (!payload.name?.trim())
+    throw new Error("Category name is required");
+  if (!payload.note?.trim())
+    throw new Error("A short reason is required");
+
+  const existing = await getCategoryByNameService(
+    payload.name,
+    payload.type,
+    payload.parentId ?? undefined
+  );
+
+  if (existing)
+    throw new Error(
+      "A similar category already exists. Please use the existing one."
+    );
+
+  if (payload.parentId)
+    await assertValidParent(payload.parentId, payload.type);
+
+  const slug = await generateCategorySlugService(payload.name);
+
+  const [suggested] = await db
+    .insert(categories)
+    .values({
+      name: payload.name.trim(),
+      slug,
+      type: payload.type,
+      parentId: payload.parentId ?? null,
+      iconUrl: payload.iconUrl ?? null,
+      sortOrder: 0,
+      isActive: false,
+      suggestionStatus: "pending",
+      suggestedBy: payload.suggestedBy,
+      suggestionNote: payload.note.trim(),
+    })
+    .returning();
+
+  if (!suggested) throw new Error("Failed to submit category suggestion");
+  return suggested;
+};
+
+/* =========================================================
+   CATEGORY — APPROVE / REJECT SUGGESTION (ADMIN)
+   ========================================================= */
+
+/**
+ * Admin approves a pending suggestion.
+ *
+ * Can override name / slug / parentId / sortOrder
+ * before the category becomes live.
+ */
+export const approveCategorySuggestionService = async (
+  id: string,
+  overrides: ApproveSuggestionPayload = {}
+): Promise<TSelectCategory> => {
+  const category = await findCategoryOrThrow(id);
+
+  if (category.suggestionStatus !== "pending")
+    throw new Error("Only pending suggestions can be approved");
+
+  const finalName = overrides.name?.trim() || category.name;
+  const finalParentId =
+    overrides.parentId !== undefined
+      ? overrides.parentId
+      : category.parentId;
+
+  if (finalParentId)
+    await assertValidParent(finalParentId, category.type, id);
+
+  const finalSlug =
+    overrides.slug ||
+    (finalName !== category.name
+      ? await generateCategorySlugService(finalName, id)
+      : category.slug);
+
+  const [approved] = await db
+    .update(categories)
+    .set({
+      name: finalName,
+      slug: finalSlug,
+      parentId: finalParentId,
+      sortOrder: overrides.sortOrder ?? category.sortOrder,
+      isActive: true,
+      suggestionStatus: "approved",
+      suggestionNote: null,
+      suggestionReviewedAt: new Date(),
+    })
+    .where(eq(categories.id, id))
+    .returning();
+
+  if (!approved) throw new Error("Failed to approve suggestion");
+  return approved;
+};
+
+/**
+ * Admin rejects a pending suggestion.
+ * The row is kept for audit history but stays inactive.
+ */
+export const rejectCategorySuggestionService = async (
+  id: string,
+  reason?: string
+): Promise<TSelectCategory> => {
+  const category = await findCategoryOrThrow(id);
+
+  if (category.suggestionStatus !== "pending")
+    throw new Error("Only pending suggestions can be rejected");
+
+  const [rejected] = await db
+    .update(categories)
+    .set({
+      isActive: false,
+      suggestionStatus: "rejected",
+      suggestionNote: reason?.trim() || category.suggestionNote,
+      suggestionReviewedAt: new Date(),
+    })
+    .where(eq(categories.id, id))
+    .returning();
+
+  if (!rejected) throw new Error("Failed to reject suggestion");
+  return rejected;
+};
+
+/**
+ * Admin queue: list all pending suggestions.
+ * Sorted oldest-first so nothing is missed.
+ */
+export const listPendingSuggestionsService = async (
+  page = 1,
+  limit = 20
+): Promise<PaginatedCategories> => {
+  return listCategoriesService({
+    suggestionStatus: "pending",
+    isActive: false,
+    page,
+    limit,
+    sortBy: "createdAt",
+    sortOrder: "asc",
+  });
+};
+
+/**
+ * Business dashboard: a user's own suggestion history.
+ */
+export const listUserSuggestionsService = async (
+  userId: string,
+  page = 1,
+  limit = 20
+): Promise<PaginatedCategories> => {
+  const { page: safePage, limit: safeLimit, offset } =
+    normalizePagination(page, limit);
+
+  const whereCondition = eq(categories.suggestedBy, userId);
+
+  const [data, totalResult] = await Promise.all([
+    db
+      .select()
+      .from(categories)
+      .where(whereCondition)
+      .orderBy(desc(categories.createdAt))
+      .limit(safeLimit)
+      .offset(offset),
+    db.select({ total: count() }).from(categories).where(whereCondition),
+  ]);
+
+  const total = Number(totalResult[0]?.total ?? 0);
+  const totalPages = Math.ceil(total / safeLimit);
+
+  return {
+    data,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages,
+      hasNextPage: safePage < totalPages,
+      hasPreviousPage: safePage > 1,
+    },
+  };
 };
 
 /* =========================================================
    CATEGORY — READ BY ID
    ========================================================= */
 
-/**
- * Retrieves a category using its UUID.
- *
- * Includes inactive categories.
- * Useful for admin management.
- */
 export const getCategoryByIdService = async (
   id: string
-): Promise<TSelectCategory | undefined> => {
-  return db.query.categories.findFirst({
-    where: eq(categories.id, id),
-  });
-};
+): Promise<TSelectCategory | undefined> =>
+  db.query.categories.findFirst({ where: eq(categories.id, id) });
 
-/**
- * Retrieves an active category by UUID.
- *
- * Useful for public-facing features.
- */
 export const getActiveCategoryByIdService = async (
   id: string
-): Promise<TSelectCategory | undefined> => {
-  return db.query.categories.findFirst({
-    where: and(
-      eq(categories.id, id),
-      eq(categories.isActive, true)
-    ),
+): Promise<TSelectCategory | undefined> =>
+  db.query.categories.findFirst({
+    where: and(eq(categories.id, id), eq(categories.isActive, true)),
   });
-};
 
-/**
- * Retrieves a category by UUID together with its
- * `parent` and `children` relations.
- *
- * Set activeOnly to hide inactive children
- * (public screens).
- */
 export const getCategoryWithRelationsByIdService = async (
   id: string,
   activeOnly = false
-): Promise<CategoryWithRelations | undefined> => {
-  return db.query.categories.findFirst({
+): Promise<CategoryWithRelations | undefined> =>
+  db.query.categories.findFirst({
     where: activeOnly
       ? and(eq(categories.id, id), eq(categories.isActive, true))
       : eq(categories.id, id),
     with: {
       parent: true,
       children: {
-        where: activeOnly
-          ? eq(categories.isActive, true)
-          : undefined,
-        orderBy: [
-          asc(categories.sortOrder),
-          asc(categories.name),
-        ],
+        where: activeOnly ? eq(categories.isActive, true) : undefined,
+        orderBy: [asc(categories.sortOrder), asc(categories.name)],
       },
     },
   });
-};
 
 /* =========================================================
    CATEGORY — READ BY SLUG
    ========================================================= */
 
-/**
- * Retrieves a category using its unique slug.
- */
 export const getCategoryBySlugService = async (
   slug: string
-): Promise<TSelectCategory | undefined> => {
-  return db.query.categories.findFirst({
-    where: eq(categories.slug, slug),
-  });
-};
+): Promise<TSelectCategory | undefined> =>
+  db.query.categories.findFirst({ where: eq(categories.slug, slug) });
 
-/**
- * Retrieves an active category using its slug.
- */
 export const getActiveCategoryBySlugService = async (
   slug: string
-): Promise<TSelectCategory | undefined> => {
-  return db.query.categories.findFirst({
-    where: and(
-      eq(categories.slug, slug),
-      eq(categories.isActive, true)
-    ),
+): Promise<TSelectCategory | undefined> =>
+  db.query.categories.findFirst({
+    where: and(eq(categories.slug, slug), eq(categories.isActive, true)),
   });
-};
 
-/**
- * Retrieves a category by slug together with its
- * `parent` and `children` relations.
- */
 export const getCategoryWithRelationsBySlugService = async (
   slug: string,
   activeOnly = false
-): Promise<CategoryWithRelations | undefined> => {
-  return db.query.categories.findFirst({
+): Promise<CategoryWithRelations | undefined> =>
+  db.query.categories.findFirst({
     where: activeOnly
       ? and(eq(categories.slug, slug), eq(categories.isActive, true))
       : eq(categories.slug, slug),
     with: {
       parent: true,
       children: {
-        where: activeOnly
-          ? eq(categories.isActive, true)
-          : undefined,
-        orderBy: [
-          asc(categories.sortOrder),
-          asc(categories.name),
-        ],
+        where: activeOnly ? eq(categories.isActive, true) : undefined,
+        orderBy: [asc(categories.sortOrder), asc(categories.name)],
       },
     },
   });
-};
 
 /* =========================================================
    CATEGORY — READ BY NAME
    ========================================================= */
 
-/**
- * Case-insensitive exact category name lookup.
- *
- * Names are only unique within a type + parent in practice
- * (e.g. "Men" under Fashion), so pass type (and parentId)
- * to avoid ambiguous matches.
- */
 export const getCategoryByNameService = async (
   name: string,
   type?: CategoryType,
   parentId?: string | null
 ): Promise<TSelectCategory | undefined> => {
-  const conditions: SQL[] = [
-    ilike(categories.name, name.trim()),
-  ];
+  const conditions: SQL[] = [ilike(categories.name, name.trim())];
 
-  if (type) {
-    conditions.push(eq(categories.type, type));
-  }
+  if (type) conditions.push(eq(categories.type, type));
 
-  if (parentId === null) {
-    conditions.push(isNull(categories.parentId));
-  } else if (typeof parentId === "string") {
+  if (parentId === null) conditions.push(isNull(categories.parentId));
+  else if (typeof parentId === "string")
     conditions.push(eq(categories.parentId, parentId));
-  }
 
-  return db.query.categories.findFirst({
-    where: and(...conditions),
-  });
+  return db.query.categories.findFirst({ where: and(...conditions) });
 };
 
 /* =========================================================
-   CATEGORY — LIST ALL / SEARCH / FILTER / PAGINATION
+   CATEGORY — LIST / SEARCH / FILTER / PAGINATION
    ========================================================= */
 
-/**
- * Retrieves categories with:
- *
- * - Search by name
- * - Search by slug
- * - Type filtering
- * - Parent filtering (root or children of a parent)
- * - Active/inactive filtering
- * - Pagination
- * - Sorting
- *
- * Admins can retrieve all categories.
- * Public endpoints should explicitly request isActive: true.
- */
 export const listCategoriesService = async (
   filters: ListCategoriesFilters = {}
 ): Promise<PaginatedCategories> => {
-  const {
-    page,
-    limit,
-    offset,
-  } = normalizePagination(
+  const { page, limit, offset } = normalizePagination(
     filters.page,
     filters.limit
   );
 
   const conditions = buildCategoryConditions(filters);
+  const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
 
-  const whereCondition =
-    conditions.length > 0
-      ? and(...conditions)
-      : undefined;
-
-  const sortColumn = getCategorySortColumn(
-    filters.sortBy
-  );
-
+  const sortColumn = getCategorySortColumn(filters.sortBy);
   const primaryOrder =
-    filters.sortOrder === "desc"
-      ? desc(sortColumn)
-      : asc(sortColumn);
+    filters.sortOrder === "desc" ? desc(sortColumn) : asc(sortColumn);
 
   const [data, totalResult] = await Promise.all([
     db
@@ -740,17 +746,10 @@ export const listCategoriesService = async (
       .orderBy(primaryOrder, asc(categories.name))
       .limit(limit)
       .offset(offset),
-
-    db
-      .select({
-        total: count(),
-      })
-      .from(categories)
-      .where(whereCondition),
+    db.select({ total: count() }).from(categories).where(whereCondition),
   ]);
 
   const total = Number(totalResult[0]?.total ?? 0);
-
   const totalPages = Math.ceil(total / limit);
 
   return {
@@ -767,106 +766,50 @@ export const listCategoriesService = async (
 };
 
 /* =========================================================
-   CATEGORY — LIST ACTIVE CATEGORIES
+   CATEGORY — LIST ACTIVE / INACTIVE
    ========================================================= */
 
-/**
- * Retrieves only active categories.
- *
- * Useful for:
- * - Listing creation forms
- * - Category pickers
- * - Public category directories
- */
 export const getActiveCategoriesService = async (
   filters: Omit<ListCategoriesFilters, "isActive"> = {}
-): Promise<PaginatedCategories> => {
-  return listCategoriesService({
-    ...filters,
-    isActive: true,
-  });
-};
+): Promise<PaginatedCategories> =>
+  listCategoriesService({ ...filters, isActive: true });
 
-/* =========================================================
-   CATEGORY — LIST INACTIVE CATEGORIES
-   ========================================================= */
-
-/**
- * Retrieves inactive categories.
- *
- * Useful for administrator dashboards.
- */
 export const getInactiveCategoriesService = async (
   filters: Omit<ListCategoriesFilters, "isActive"> = {}
-): Promise<PaginatedCategories> => {
-  return listCategoriesService({
-    ...filters,
-    isActive: false,
-  });
-};
+): Promise<PaginatedCategories> =>
+  listCategoriesService({ ...filters, isActive: false });
 
 /* =========================================================
    CATEGORY — SEARCH
    ========================================================= */
 
-/**
- * Searches categories by name or slug.
- *
- * Returns paginated results.
- */
 export const searchCategoriesService = async (
   search: string,
   type?: CategoryType,
   page = 1,
   limit = 20
 ): Promise<PaginatedCategories> => {
-  if (!search.trim()) {
-    throw new Error("Search term is required");
-  }
-
-  return listCategoriesService({
-    search,
-    type,
-    page,
-    limit,
-  });
+  if (!search.trim()) throw new Error("Search term is required");
+  return listCategoriesService({ search, type, page, limit });
 };
 
 /* =========================================================
    CATEGORY — FILTER BY TYPE
    ========================================================= */
 
-/**
- * Retrieves all active categories of a particular type
- * (not paginated, ordered by sortOrder).
- *
- * Example: all "marketplace" categories for the
- * "Post an item" screen.
- */
 export const getCategoriesByTypeService = async (
   type: CategoryType
-): Promise<TSelectCategory[]> => {
-  return db
+): Promise<TSelectCategory[]> =>
+  db
     .select()
     .from(categories)
-    .where(
-      and(
-        eq(categories.type, type),
-        eq(categories.isActive, true)
-      )
-    )
+    .where(and(eq(categories.type, type), eq(categories.isActive, true)))
     .orderBy(asc(categories.sortOrder), asc(categories.name));
-};
 
 /* =========================================================
    CATEGORY — ROOT & CHILD CATEGORIES
    ========================================================= */
 
-/**
- * Retrieves active top-level categories.
- *
- * Optionally restricted to a type.
- */
 export const getRootCategoriesService = async (
   type?: CategoryType
 ): Promise<TSelectCategory[]> => {
@@ -875,9 +818,7 @@ export const getRootCategoriesService = async (
     eq(categories.isActive, true),
   ];
 
-  if (type) {
-    conditions.push(eq(categories.type, type));
-  }
+  if (type) conditions.push(eq(categories.type, type));
 
   return db
     .select()
@@ -886,9 +827,6 @@ export const getRootCategoriesService = async (
     .orderBy(asc(categories.sortOrder), asc(categories.name));
 };
 
-/**
- * Retrieves the active direct children of a category.
- */
 export const getChildCategoriesService = async (
   parentId: string
 ): Promise<TSelectCategory[]> => {
@@ -910,29 +848,14 @@ export const getChildCategoriesService = async (
    CATEGORY — TREE
    ========================================================= */
 
-/**
- * Retrieves categories as a nested tree.
- *
- * Useful for:
- * - Category menus
- * - Filter sidebars
- * - Admin category management
- *
- * Public screens should leave includeInactive as false.
- */
 export const getCategoryTreeService = async (
   type?: CategoryType,
   includeInactive = false
 ): Promise<CategoryNode[]> => {
   const conditions: SQL[] = [];
 
-  if (type) {
-    conditions.push(eq(categories.type, type));
-  }
-
-  if (!includeInactive) {
-    conditions.push(eq(categories.isActive, true));
-  }
+  if (type) conditions.push(eq(categories.type, type));
+  if (!includeInactive) conditions.push(eq(categories.isActive, true));
 
   const rows = await db
     .select()
@@ -947,18 +870,11 @@ export const getCategoryTreeService = async (
    CATEGORY — BREADCRUMB
    ========================================================= */
 
-/**
- * Retrieves the path from the root category down to the
- * given category.
- *
- * Example: [Electronics, Phones]
- */
 export const getCategoryBreadcrumbService = async (
   id: string
 ): Promise<TSelectCategory[]> => {
   const category = await findCategoryOrThrow(id);
   const ancestors = await findCategoryAncestors(id);
-
   return [...ancestors.reverse(), category];
 };
 
@@ -966,10 +882,6 @@ export const getCategoryBreadcrumbService = async (
    CATEGORY — DESCENDANTS
    ========================================================= */
 
-/**
- * Retrieves the ids of every descendant category
- * (children, grandchildren, ...).
- */
 export const getCategoryDescendantIdsService = async (
   id: string
 ): Promise<string[]> => {
@@ -996,20 +908,10 @@ export const getCategoryDescendantIdsService = async (
   return result;
 };
 
-/**
- * Retrieves a category id plus all of its descendant ids.
- *
- * Use this when filtering listings / services / businesses
- * by a parent category so child categories are included:
- *
- *   const ids = await getCategoryAndDescendantIdsService(id);
- *   where: inArray(listings.categoryId, ids)
- */
 export const getCategoryAndDescendantIdsService = async (
   id: string
 ): Promise<string[]> => {
   const descendants = await getCategoryDescendantIdsService(id);
-
   return [id, ...descendants];
 };
 
@@ -1017,52 +919,22 @@ export const getCategoryAndDescendantIdsService = async (
    CATEGORY — UPDATE
    ========================================================= */
 
-/**
- * Updates category information.
- *
- * Supports:
- * - Name
- * - Slug
- * - Type
- * - Parent
- * - Icon
- * - Sort order
- * - Active status
- *
- * Prevents:
- * - Updating a nonexistent category.
- * - Reusing another category's slug.
- * - Changing the type of a category that is in use.
- * - Invalid parents (wrong type, cycles, too deep).
- * - Updating protected database fields.
- */
 export const updateCategoryService = async (
   id: string,
   updates: UpdateCategoryPayload
 ): Promise<TSelectCategory> => {
   const existing = await findCategoryOrThrow(id);
 
-  if (Object.keys(updates).length === 0) {
-    throw new Error(
-      "No category information provided for update"
-    );
-  }
+  if (Object.keys(updates).length === 0)
+    throw new Error("No category information provided for update");
 
-  if (updates.name !== undefined && !updates.name.trim()) {
+  if (updates.name !== undefined && !updates.name.trim())
     throw new Error("Category name cannot be empty");
-  }
 
   if (updates.slug !== undefined) {
-    const existingSlug = await categorySlugExistsService(
-      updates.slug,
-      id
-    );
-
-    if (existingSlug) {
-      throw new Error(
-        "Another category is already using this slug"
-      );
-    }
+    const existingSlug = await categorySlugExistsService(updates.slug, id);
+    if (existingSlug)
+      throw new Error("Another category is already using this slug");
   }
 
   const nextType = updates.type ?? existing.type;
@@ -1071,21 +943,18 @@ export const updateCategoryService = async (
 
   if (typeChanged) {
     const usage = await getCategoryUsageService(id);
-
-    if (usage.total > 0) {
+    if (usage.total > 0)
       throw new Error(
         "Cannot change the type of a category that has children or is in use"
       );
-    }
   }
 
   if (
     updates.parentId !== undefined &&
     updates.parentId !== existing.parentId
   ) {
-    if (updates.parentId) {
+    if (updates.parentId)
       await assertValidParent(updates.parentId, nextType, id);
-    }
   } else if (typeChanged && existing.parentId) {
     await assertValidParent(existing.parentId, nextType, id);
   }
@@ -1094,17 +963,12 @@ export const updateCategoryService = async (
     .update(categories)
     .set({
       ...updates,
-      ...(updates.name !== undefined
-        ? { name: updates.name.trim() }
-        : {}),
+      ...(updates.name !== undefined ? { name: updates.name.trim() } : {}),
     })
     .where(eq(categories.id, id))
     .returning();
 
-  if (!updatedCategory) {
-    throw new Error("Failed to update category");
-  }
-
+  if (!updatedCategory) throw new Error("Failed to update category");
   return updatedCategory;
 };
 
@@ -1112,36 +976,21 @@ export const updateCategoryService = async (
    CATEGORY — MOVE
    ========================================================= */
 
-/**
- * Moves a category under a new parent.
- *
- * Pass null to make it a root category.
- */
 export const moveCategoryService = async (
   id: string,
   newParentId: string | null
-): Promise<TSelectCategory> => {
-  return updateCategoryService(id, {
-    parentId: newParentId,
-  });
-};
+): Promise<TSelectCategory> =>
+  updateCategoryService(id, { parentId: newParentId });
 
 /* =========================================================
    CATEGORY — REORDER
    ========================================================= */
 
-/**
- * Updates the sortOrder of many categories at once.
- *
- * Runs in a single transaction so the order is never
- * left half-updated.
- */
 export const reorderCategoriesService = async (
   items: ReorderCategoryItem[]
 ): Promise<void> => {
-  if (items.length === 0) {
+  if (items.length === 0)
     throw new Error("No categories provided for reordering");
-  }
 
   const ids = items.map((item) => item.id);
 
@@ -1150,9 +999,8 @@ export const reorderCategoriesService = async (
     .from(categories)
     .where(inArray(categories.id, ids));
 
-  if (existing.length !== new Set(ids).size) {
+  if (existing.length !== new Set(ids).size)
     throw new Error("One or more categories were not found");
-  }
 
   await db.transaction(async (tx) => {
     for (const item of items) {
@@ -1165,64 +1013,39 @@ export const reorderCategoriesService = async (
 };
 
 /* =========================================================
-   CATEGORY — ACTIVATE
+   CATEGORY — ACTIVATE / DEACTIVATE
    ========================================================= */
 
-/**
- * Activates a category.
- *
- * Makes it available for public category selection.
- */
 export const activateCategoryService = async (
   id: string
 ): Promise<TSelectCategory> => {
-  const [activatedCategory] = await db
+  const [activated] = await db
     .update(categories)
-    .set({
-      isActive: true,
-    })
+    .set({ isActive: true })
     .where(eq(categories.id, id))
     .returning();
 
-  if (!activatedCategory) {
+  if (!activated)
     throw new Error("Category not found or activation failed");
-  }
 
-  return activatedCategory;
+  return activated;
 };
 
-/* =========================================================
-   CATEGORY — DEACTIVATE
-   ========================================================= */
-
-/**
- * Deactivates a category.
- *
- * Existing listings / services / businesses keep their
- * category. The category is simply excluded from public
- * category discovery.
- *
- * cascade = true also deactivates all descendants.
- */
 export const deactivateCategoryService = async (
   id: string,
   cascade = false
 ): Promise<TSelectCategory> => {
-  const [deactivatedCategory] = await db
+  const [deactivated] = await db
     .update(categories)
-    .set({
-      isActive: false,
-    })
+    .set({ isActive: false })
     .where(eq(categories.id, id))
     .returning();
 
-  if (!deactivatedCategory) {
+  if (!deactivated)
     throw new Error("Category not found or deactivation failed");
-  }
 
   if (cascade) {
     const descendantIds = await getCategoryDescendantIdsService(id);
-
     if (descendantIds.length > 0) {
       await db
         .update(categories)
@@ -1231,46 +1054,30 @@ export const deactivateCategoryService = async (
     }
   }
 
-  return deactivatedCategory;
+  return deactivated;
 };
 
 /* =========================================================
    CATEGORY — DELETE
    ========================================================= */
 
-/**
- * Permanently deletes a category.
- *
- * IMPORTANT:
- * The categories table has no deletedAt column, and many
- * KampoMarket records reference categories. Deletion is
- * therefore blocked while anything still uses the category
- * (children, listings, services, businesses, products).
- *
- * In that case, use deactivateCategoryService instead.
- */
 export const deleteCategoryService = async (
   id: string
 ): Promise<TSelectCategory> => {
   const category = await findCategoryOrThrow(id);
-
   const usage = await getCategoryUsageService(id);
 
-  if (usage.total > 0) {
+  if (usage.total > 0)
     throw new Error(
       "Category is in use and cannot be deleted. Deactivate it instead, or reassign its items and children first"
     );
-  }
 
-  const [deletedCategory] = await db
+  const [deleted] = await db
     .delete(categories)
     .where(eq(categories.id, id))
     .returning();
 
-  if (!deletedCategory) {
-    throw new Error("Failed to delete category");
-  }
-
+  if (!deleted) throw new Error("Failed to delete category");
   return category;
 };
 
@@ -1278,47 +1085,27 @@ export const deleteCategoryService = async (
    CATEGORY — CHECK EXISTENCE
    ========================================================= */
 
-/**
- * Checks whether a category exists.
- */
 export const categoryExistsService = async (
   id: string
 ): Promise<boolean> => {
   const category = await db.query.categories.findFirst({
     where: eq(categories.id, id),
-    columns: {
-      id: true,
-    },
+    columns: { id: true },
   });
-
   return Boolean(category);
 };
 
-/**
- * Checks whether a category slug is already registered.
- *
- * excludeId allows an existing category to retain its
- * current slug when updating other category information.
- */
 export const categorySlugExistsService = async (
   slug: string,
   excludeId?: string
 ): Promise<boolean> => {
-  const conditions: SQL[] = [
-    eq(categories.slug, slug),
-  ];
-
-  if (excludeId) {
-    conditions.push(ne(categories.id, excludeId));
-  }
+  const conditions: SQL[] = [eq(categories.slug, slug)];
+  if (excludeId) conditions.push(ne(categories.id, excludeId));
 
   const category = await db.query.categories.findFirst({
     where: and(...conditions),
-    columns: {
-      id: true,
-    },
+    columns: { id: true },
   });
-
   return Boolean(category);
 };
 
@@ -1326,19 +1113,6 @@ export const categorySlugExistsService = async (
    CATEGORY — USAGE
    ========================================================= */
 
-/**
- * Counts everything that references a category:
- *
- * - Listings
- * - Service providers
- * - Services
- * - Businesses
- * - Business products
- * - Child categories
- *
- * Used to decide whether a category can be deleted or
- * have its type changed.
- */
 export const getCategoryUsageService = async (
   id: string
 ): Promise<CategoryUsage> => {
@@ -1350,35 +1124,12 @@ export const getCategoryUsageService = async (
     [productResult],
     [childResult],
   ] = await Promise.all([
-    db
-      .select({ total: count() })
-      .from(listings)
-      .where(eq(listings.categoryId, id)),
-
-    db
-      .select({ total: count() })
-      .from(serviceProviders)
-      .where(eq(serviceProviders.categoryId, id)),
-
-    db
-      .select({ total: count() })
-      .from(services)
-      .where(eq(services.categoryId, id)),
-
-    db
-      .select({ total: count() })
-      .from(businesses)
-      .where(eq(businesses.categoryId, id)),
-
-    db
-      .select({ total: count() })
-      .from(businessProducts)
-      .where(eq(businessProducts.categoryId, id)),
-
-    db
-      .select({ total: count() })
-      .from(categories)
-      .where(eq(categories.parentId, id)),
+    db.select({ total: count() }).from(listings).where(eq(listings.categoryId, id)),
+    db.select({ total: count() }).from(serviceProviders).where(eq(serviceProviders.categoryId, id)),
+    db.select({ total: count() }).from(services).where(eq(services.categoryId, id)),
+    db.select({ total: count() }).from(businesses).where(eq(businesses.categoryId, id)),
+    db.select({ total: count() }).from(businessProducts).where(eq(businessProducts.categoryId, id)),
+    db.select({ total: count() }).from(categories).where(eq(categories.parentId, id)),
   ]);
 
   const usage = {
@@ -1392,10 +1143,7 @@ export const getCategoryUsageService = async (
 
   return {
     ...usage,
-    total: Object.values(usage).reduce(
-      (sum, value) => sum + value,
-      0
-    ),
+    total: Object.values(usage).reduce((sum, v) => sum + v, 0),
   };
 };
 
@@ -1403,58 +1151,40 @@ export const getCategoryUsageService = async (
    CATEGORY — COUNT
    ========================================================= */
 
-/**
- * Counts all categories.
- */
 export const countCategoriesService = async (): Promise<number> => {
-  const [result] = await db
-    .select({
-      total: count(),
-    })
-    .from(categories);
-
+  const [result] = await db.select({ total: count() }).from(categories);
   return Number(result?.total ?? 0);
 };
 
-/**
- * Counts active categories.
- */
 export const countActiveCategoriesService = async (): Promise<number> => {
   const [result] = await db
-    .select({
-      total: count(),
-    })
+    .select({ total: count() })
     .from(categories)
     .where(eq(categories.isActive, true));
-
   return Number(result?.total ?? 0);
 };
 
-/**
- * Counts inactive categories.
- */
 export const countInactiveCategoriesService = async (): Promise<number> => {
   const [result] = await db
-    .select({
-      total: count(),
-    })
+    .select({ total: count() })
     .from(categories)
     .where(eq(categories.isActive, false));
-
   return Number(result?.total ?? 0);
 };
 
-/**
- * Counts root (top-level) categories.
- */
 export const countRootCategoriesService = async (): Promise<number> => {
   const [result] = await db
-    .select({
-      total: count(),
-    })
+    .select({ total: count() })
     .from(categories)
     .where(isNull(categories.parentId));
+  return Number(result?.total ?? 0);
+};
 
+export const countPendingSuggestionsService = async (): Promise<number> => {
+  const [result] = await db
+    .select({ total: count() })
+    .from(categories)
+    .where(eq(categories.suggestionStatus, "pending"));
   return Number(result?.total ?? 0);
 };
 
@@ -1462,69 +1192,35 @@ export const countRootCategoriesService = async (): Promise<number> => {
    CATEGORY — DASHBOARD STATISTICS
    ========================================================= */
 
-/**
- * Retrieves category statistics for the admin dashboard.
- *
- * Useful for:
- * - Total categories
- * - Active categories
- * - Inactive categories
- * - Root categories
- * - Categories per type
- */
 export const getCategoryStatsService = async (): Promise<CategoryStats> => {
-  const [
-    total,
-    active,
-    inactive,
-    roots,
-    byTypeRows,
-  ] = await Promise.all([
-    countCategoriesService(),
-    countActiveCategoriesService(),
-    countInactiveCategoriesService(),
-    countRootCategoriesService(),
-    db
-      .select({
-        type: categories.type,
-        total: count(),
-      })
-      .from(categories)
-      .groupBy(categories.type),
-  ]);
+  const [total, active, inactive, roots, pendingSuggestions, byTypeRows] =
+    await Promise.all([
+      countCategoriesService(),
+      countActiveCategoriesService(),
+      countInactiveCategoriesService(),
+      countRootCategoriesService(),
+      countPendingSuggestionsService(),
+      db
+        .select({ type: categories.type, total: count() })
+        .from(categories)
+        .groupBy(categories.type),
+    ]);
 
-  const byType = byTypeRows.reduce<Record<string, number>>(
-    (acc, row) => {
-      acc[row.type] = Number(row.total ?? 0);
-      return acc;
-    },
-    {}
-  );
+  const byType = byTypeRows.reduce<Record<string, number>>((acc, row) => {
+    acc[row.type] = Number(row.total ?? 0);
+    return acc;
+  }, {});
 
-  return {
-    total,
-    active,
-    inactive,
-    roots,
-    byType,
-  };
+  return { total, active, inactive, roots, pendingSuggestions, byType };
 };
 
 /* =========================================================
    CATEGORY — DISTINCT TYPES
    ========================================================= */
 
-/**
- * Retrieves the category types that currently have
- * active categories.
- *
- * Useful for admin filter dropdowns.
- */
 export const getCategoryTypesService = async (): Promise<CategoryType[]> => {
   const result = await db
-    .selectDistinct({
-      type: categories.type,
-    })
+    .selectDistinct({ type: categories.type })
     .from(categories)
     .where(eq(categories.isActive, true))
     .orderBy(asc(categories.type));

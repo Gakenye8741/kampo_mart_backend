@@ -30,6 +30,12 @@ export const categoryTypeEnum = pgEnum("category_type", ["marketplace", "service
 export const savedItemTypeEnum = pgEnum("saved_item_type", ["listing", "service", "hostel", "project", "event", "brand_deal"]);
 export const mediaTypeEnum = pgEnum("media_type", ["image", "video"]);
 
+export const suggestionStatusEnum = pgEnum("suggestion_status", [
+  "pending",
+  "approved",
+  "rejected",
+]);
+
 /* ---------- 1.3 Marketplace & trading ---------- */
 export const listingStatusEnum = pgEnum("listing_status", ["draft", "pending", "active", "reserved", "sold", "expired", "removed"]);
 export const listingConditionEnum = pgEnum("listing_condition", ["new", "like_new", "good", "fair", "poor"]);
@@ -247,9 +253,58 @@ export const categories = pgTable(
     iconUrl: text("icon_url"),
     sortOrder: integer("sort_order").default(0).notNull(),
     isActive: boolean("is_active").default(true).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+
+    // =========================================================
+    // SUGGESTION WORKFLOW (NEW)
+    // =========================================================
+    /**
+     * Where this category came from:
+     * - "approved" -> created directly by admin OR a suggestion that was approved
+     * - "pending"  -> suggested by a business person, awaiting admin review
+     * - "rejected" -> suggestion was declined (kept for audit trail)
+     *
+     * Default is "approved" so existing rows + admin-created
+     * categories are treated as normal, live categories.
+     */
+    suggestionStatus: suggestionStatusEnum("suggestion_status")
+      .default("approved")
+      .notNull(),
+
+    /**
+     * User who suggested this category (null for admin-created
+     * categories). Uses SET NULL so deleting a user does not
+     * wipe out the taxonomy.
+     */
+    suggestedBy: uuid("suggested_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+
+    /**
+     * Why the business person needed this category.
+     * Cleared when approved; used as the rejection reason
+     * when rejected (or replaced by admin's reason).
+     */
+    suggestionNote: text("suggestion_note"),
+
+    /**
+     * Optional: when the suggestion was reviewed.
+     * Useful for the admin queue / audit dashboards.
+     */
+    suggestionReviewedAt: timestamp("suggestion_reviewed_at", {
+      withTimezone: true,
+    }),
+
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
   },
-  (table) => [index("categories_type_idx").on(table.type)]
+  (table) => [
+    index("categories_type_idx").on(table.type),
+    // NEW — fast admin queue lookups
+    index("categories_suggestion_status_idx").on(table.suggestionStatus),
+    // NEW — a given user's suggestions
+    index("categories_suggested_by_idx").on(table.suggestedBy),
+  ]
 );
 
 /* =========================================================

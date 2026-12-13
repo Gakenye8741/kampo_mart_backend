@@ -1,50 +1,37 @@
+// categories.validator.ts
 import { z } from "zod";
 import { categoryTypeEnum } from "../drizzle/schema";
-
 
 /* =========================================================
    REUSABLE VALIDATION HELPERS
    ========================================================= */
 
-/**
- * UUID validation for category IDs.
- */
 export const categoryIdSchema = z
   .string()
   .uuid("Invalid category ID");
 
-/**
- * Category type validation.
- *
- * Uses the same values as the category_type pgEnum,
- * so the validator can never drift from the database:
- * marketplace, service, hostel, lost_found, project,
- * opportunity, deal, event, business
- */
 export const categoryTypeSchema = z.enum(
   categoryTypeEnum.enumValues,
-  {
-    error: "Invalid category type",
-  }
+  { error: "Invalid category type" }
 );
 
 /**
- * Category name validation.
+ * Suggestion workflow statuses.
+ * Kept as a local enum — it mirrors the `suggestion_status`
+ * pgEnum in the schema.
  */
+export const suggestionStatusSchema = z.enum([
+  "pending",
+  "approved",
+  "rejected",
+]);
+
 const categoryNameSchema = z
   .string()
   .trim()
   .min(2, "Category name must contain at least 2 characters")
   .max(120, "Category name cannot exceed 120 characters");
 
-/**
- * Category slug validation.
- *
- * Examples:
- * electronics
- * books-and-stationery
- * marketplace-electronics-phones
- */
 const categorySlugSchema = z
   .string()
   .trim()
@@ -55,18 +42,8 @@ const categorySlugSchema = z
     "Slug must contain lowercase letters, numbers and hyphens only"
   );
 
-/**
- * Parent category validation.
- *
- * null = root category.
- */
-const categoryParentIdSchema = categoryIdSchema
-  .nullable()
-  .optional();
+const categoryParentIdSchema = categoryIdSchema.nullable().optional();
 
-/**
- * Icon URL validation.
- */
 const categoryIconUrlSchema = z
   .string()
   .trim()
@@ -74,58 +51,56 @@ const categoryIconUrlSchema = z
   .nullable()
   .optional();
 
-/**
- * Sort order validation.
- */
 const categorySortOrderValueSchema = z
-  .number({
-    error: "Sort order must be a number",
-  })
+  .number({ error: "Sort order must be a number" })
   .int("Sort order must be an integer")
   .min(0, "Sort order cannot be negative")
   .max(100000, "Sort order cannot exceed 100000");
 
+const suggestionNoteSchema = z
+  .string()
+  .trim()
+  .min(10, "Please explain in at least 10 characters why this category is needed")
+  .max(500, "Suggestion note cannot exceed 500 characters");
+
 /* =========================================================
-   CATEGORY — CREATE
+   CATEGORY — CREATE (ADMIN)
    ========================================================= */
 
 /**
- * Schema for creating a new category.
- *
- * Required:
- * - name
- * - type
- *
- * Optional:
- * - slug (auto-generated from name when omitted)
- * - parentId
- * - iconUrl
- * - sortOrder
- * - isActive
- *
- * When slug is omitted, call generateCategorySlugService(name)
- * in the controller before createCategoryService.
+ * Admin-only: creates a live category.
+ * Business people use suggestCategoryValidator instead.
  */
 export const createCategoryValidator = z
   .object({
     name: categoryNameSchema,
-
     slug: categorySlugSchema.optional(),
-
     type: categoryTypeSchema,
-
     parentId: categoryParentIdSchema,
-
     iconUrl: categoryIconUrlSchema,
+    sortOrder: categorySortOrderValueSchema.optional().default(0),
+    isActive: z.boolean().optional().default(true),
+  })
+  .strict();
 
-    sortOrder: categorySortOrderValueSchema
-      .optional()
-      .default(0),
+/* =========================================================
+   CATEGORY — SUGGEST (BUSINESS PEOPLE)
+   ========================================================= */
 
-    isActive: z
-      .boolean()
-      .optional()
-      .default(true),
+/**
+ * Business person suggests a new category.
+ *
+ * - Always created inactive + pending (service enforces this).
+ * - Slug, sortOrder, isActive are NOT accepted from the client.
+ * - `note` gives admin context when reviewing.
+ */
+export const suggestCategoryValidator = z
+  .object({
+    name: categoryNameSchema,
+    type: categoryTypeSchema,
+    parentId: categoryParentIdSchema,
+    iconUrl: categoryIconUrlSchema,
+    note: suggestionNoteSchema,
   })
   .strict();
 
@@ -133,106 +108,51 @@ export const createCategoryValidator = z
    CATEGORY — UPDATE
    ========================================================= */
 
-/**
- * Schema for updating an existing category.
- *
- * Every field is optional, but at least one field
- * must be provided.
- *
- * ID and createdAt cannot be modified.
- *
- * parentId:
- * - omitted  -> parent unchanged
- * - null     -> move to root
- * - uuid     -> move under that parent
- */
 export const updateCategoryValidator = z
   .object({
     name: categoryNameSchema.optional(),
-
     slug: categorySlugSchema.optional(),
-
     type: categoryTypeSchema.optional(),
-
     parentId: categoryParentIdSchema,
-
     iconUrl: categoryIconUrlSchema,
-
     sortOrder: categorySortOrderValueSchema.optional(),
-
     isActive: z.boolean().optional(),
   })
   .strict()
-  .refine(
-    (data) => Object.keys(data).length > 0,
-    {
-      message: "Provide at least one field to update",
-    }
-  );
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Provide at least one field to update",
+  });
 
 /* =========================================================
-   CATEGORY — PARAMETER VALIDATION
+   CATEGORY — PARAM VALIDATION
    ========================================================= */
 
-/**
- * Validate category ID route parameters.
- *
- * Example:
- * /categories/:id
- */
 export const categoryIdValidator = z
-  .object({
-    id: categoryIdSchema,
-  })
+  .object({ id: categoryIdSchema })
   .strict();
 
-/**
- * Validate category slug route parameters.
- *
- * Example:
- * /categories/slug/:slug
- */
 export const categorySlugParamValidator = z
-  .object({
-    slug: categorySlugSchema,
-  })
+  .object({ slug: categorySlugSchema })
   .strict();
 
-/**
- * Validate category name route parameters.
- */
 export const categoryNameParamValidator = z
-  .object({
-    name: categoryNameSchema,
-  })
+  .object({ name: categoryNameSchema })
   .strict();
 
-/**
- * Validate category type route parameters.
- *
- * Example:
- * /categories/type/:type
- */
 export const categoryTypeParamValidator = z
-  .object({
-    type: categoryTypeSchema,
-  })
+  .object({ type: categoryTypeSchema })
   .strict();
 
 /* =========================================================
-   CATEGORY — LIST / QUERY PARAMETERS
+   CATEGORY — LIST / QUERY
    ========================================================= */
 
-/**
- * Reusable pagination schemas.
- */
 const paginationSchema = z.object({
   page: z.coerce
     .number()
     .int("Page must be an integer")
     .min(1, "Page must be at least 1")
     .default(1),
-
   limit: z.coerce
     .number()
     .int("Limit must be an integer")
@@ -241,9 +161,6 @@ const paginationSchema = z.object({
     .default(20),
 });
 
-/**
- * Category list sorting fields.
- */
 const categorySortBySchema = z.enum([
   "name",
   "sortOrder",
@@ -251,74 +168,26 @@ const categorySortBySchema = z.enum([
   "type",
 ]);
 
-/**
- * Category sorting direction.
- */
-const categorySortOrderSchema = z.enum([
-  "asc",
-  "desc",
-]);
+const categorySortOrderSchema = z.enum(["asc", "desc"]);
 
-/**
- * Transform URL query booleans into actual booleans.
- *
- * Supports:
- * true, false, "true", "false"
- */
 const booleanQuerySchema = z
-  .union([
-    z.boolean(),
-    z.enum(["true", "false"]),
-  ])
-  .transform((value) => value === true || value === "true");
+  .union([z.boolean(), z.enum(["true", "false"])])
+  .transform((v) => v === true || v === "true");
 
-/**
- * Parent filter for URL queries.
- *
- * - "root"  -> top-level categories only (becomes null)
- * - uuid    -> direct children of that parent
- * - omitted -> any category
- *
- * Matches ListCategoriesFilters.parentId in the service.
- */
 const parentIdQuerySchema = z
-  .union([
-    z.literal("root"),
-    categoryIdSchema,
-  ])
-  .transform((value) => (value === "root" ? null : value));
+  .union([z.literal("root"), categoryIdSchema])
+  .transform((v) => (v === "root" ? null : v));
 
-/**
- * Full category listing query.
- *
- * Examples:
- * GET /categories?page=1&limit=10
- * GET /categories?search=phone
- * GET /categories?type=marketplace&parentId=root
- * GET /categories?parentId=<uuid>&isActive=true
- * GET /categories?sortBy=sortOrder&sortOrder=asc
- */
 export const listCategoriesValidator = z
   .object({
-    search: z
-      .string()
-      .trim()
-      .min(1, "Search cannot be empty")
-      .max(120, "Search cannot exceed 120 characters")
-      .optional(),
-
+    search: z.string().trim().min(1).max(120).optional(),
     type: categoryTypeSchema.optional(),
-
     parentId: parentIdQuerySchema.optional(),
-
     isActive: booleanQuerySchema.optional(),
-
+    suggestionStatus: suggestionStatusSchema.optional(), // admin only
     page: paginationSchema.shape.page,
-
     limit: paginationSchema.shape.limit,
-
     sortBy: categorySortBySchema.default("sortOrder"),
-
     sortOrder: categorySortOrderSchema.default("asc"),
   })
   .strict();
@@ -327,12 +196,6 @@ export const listCategoriesValidator = z
    CATEGORY — SEARCH
    ========================================================= */
 
-/**
- * Search-specific query validation.
- *
- * Example:
- * GET /categories/search?search=phones&type=marketplace
- */
 export const searchCategoriesValidator = z
   .object({
     search: z
@@ -340,89 +203,41 @@ export const searchCategoriesValidator = z
       .trim()
       .min(2, "Search must contain at least 2 characters")
       .max(120, "Search cannot exceed 120 characters"),
-
     type: categoryTypeSchema.optional(),
-
     page: paginationSchema.shape.page,
-
     limit: paginationSchema.shape.limit,
   })
   .strict();
 
 /* =========================================================
-   CATEGORY — TYPE / ROOT / CHILDREN / TREE
+   CATEGORY — TYPE / ROOT / CHILDREN / TREE / RELATIONS
    ========================================================= */
 
-/**
- * Optional type filter for root categories.
- *
- * Example:
- * GET /categories/roots?type=service
- */
 export const categoryRootsQueryValidator = z
-  .object({
-    type: categoryTypeSchema.optional(),
-  })
+  .object({ type: categoryTypeSchema.optional() })
   .strict();
 
-/**
- * Category tree query.
- *
- * Examples:
- * GET /categories/tree
- * GET /categories/tree?type=marketplace
- * GET /categories/tree?includeInactive=true   (admin only)
- */
 export const categoryTreeQueryValidator = z
   .object({
     type: categoryTypeSchema.optional(),
-
-    includeInactive: booleanQuerySchema
-      .optional()
-      .default(false),
+    includeInactive: booleanQuerySchema.optional().default(false),
   })
   .strict();
 
-/**
- * Relations query (parent + children).
- *
- * Example:
- * GET /categories/:id?activeOnly=true
- */
 export const categoryRelationsQueryValidator = z
   .object({
-    activeOnly: booleanQuerySchema
-      .optional()
-      .default(false),
+    activeOnly: booleanQuerySchema.optional().default(false),
   })
   .strict();
 
 /* =========================================================
-   CATEGORY — MOVE
+   CATEGORY — MOVE / REORDER
    ========================================================= */
 
-/**
- * Move a category under a new parent.
- *
- * newParentId:
- * - uuid -> make it a child of that category
- * - null -> make it a root category
- */
 export const moveCategoryValidator = z
-  .object({
-    newParentId: categoryIdSchema.nullable(),
-  })
+  .object({ newParentId: categoryIdSchema.nullable() })
   .strict();
 
-/* =========================================================
-   CATEGORY — REORDER
-   ========================================================= */
-
-/**
- * Bulk reorder categories.
- *
- * Matches ReorderCategoryItem[] in the service.
- */
 export const reorderCategoriesValidator = z
   .object({
     items: z
@@ -438,7 +253,7 @@ export const reorderCategoriesValidator = z
       .max(200, "You cannot reorder more than 200 categories at once")
       .refine(
         (items) =>
-          new Set(items.map((item) => item.id)).size === items.length,
+          new Set(items.map((i) => i.id)).size === items.length,
         "Duplicate category IDs are not allowed"
       ),
   })
@@ -448,42 +263,53 @@ export const reorderCategoriesValidator = z
    CATEGORY — STATUS MANAGEMENT
    ========================================================= */
 
-/**
- * Activate/deactivate category request.
- */
 export const updateCategoryStatusValidator = z
   .object({
-    isActive: z.boolean({
-      error: "isActive must be a boolean",
-    }),
+    isActive: z.boolean({ error: "isActive must be a boolean" }),
   })
   .strict();
 
-/**
- * Deactivate category request.
- *
- * cascade = true also deactivates all descendants.
- */
 export const deactivateCategoryValidator = z
   .object({
-    cascade: z
-      .boolean({
-        error: "cascade must be a boolean",
-      })
-      .optional()
-      .default(false),
+    cascade: z.boolean().optional().default(false),
   })
   .strict();
 
 /* =========================================================
-   CATEGORY — BULK ID VALIDATION
+   CATEGORY — SUGGESTION REVIEW (ADMIN)
    ========================================================= */
 
 /**
- * Validate multiple category IDs.
- *
- * Useful for future bulk admin operations.
+ * Admin approves a suggested category.
+ * Can override name / slug / parent / sortOrder before it goes live.
  */
+export const approveCategorySuggestionValidator = z
+  .object({
+    name: categoryNameSchema.optional(),
+    slug: categorySlugSchema.optional(),
+    parentId: categoryParentIdSchema,
+    sortOrder: categorySortOrderValueSchema.optional().default(0),
+  })
+  .strict();
+
+/**
+ * Admin rejects a suggested category.
+ */
+export const rejectCategorySuggestionValidator = z
+  .object({
+    reason: z
+      .string()
+      .trim()
+      .min(5, "Please provide at least 5 characters explaining the rejection")
+      .max(500)
+      .optional(),
+  })
+  .strict();
+
+/* =========================================================
+   CATEGORY — BULK
+   ========================================================= */
+
 export const bulkCategoryIdsValidator = z
   .object({
     categoryIds: z
@@ -501,62 +327,21 @@ export const bulkCategoryIdsValidator = z
    INFERRED TYPES
    ========================================================= */
 
-export type CreateCategoryInput = z.infer<
-  typeof createCategoryValidator
->;
-
-export type UpdateCategoryInput = z.infer<
-  typeof updateCategoryValidator
->;
-
-export type CategoryIdInput = z.infer<
-  typeof categoryIdValidator
->;
-
-export type CategorySlugParam = z.infer<
-  typeof categorySlugParamValidator
->;
-
-export type CategoryTypeParam = z.infer<
-  typeof categoryTypeParamValidator
->;
-
-export type ListCategoriesQuery = z.infer<
-  typeof listCategoriesValidator
->;
-
-export type SearchCategoriesQuery = z.infer<
-  typeof searchCategoriesValidator
->;
-
-export type CategoryRootsQuery = z.infer<
-  typeof categoryRootsQueryValidator
->;
-
-export type CategoryTreeQuery = z.infer<
-  typeof categoryTreeQueryValidator
->;
-
-export type CategoryRelationsQuery = z.infer<
-  typeof categoryRelationsQueryValidator
->;
-
-export type MoveCategoryInput = z.infer<
-  typeof moveCategoryValidator
->;
-
-export type ReorderCategoriesInput = z.infer<
-  typeof reorderCategoriesValidator
->;
-
-export type UpdateCategoryStatusInput = z.infer<
-  typeof updateCategoryStatusValidator
->;
-
-export type DeactivateCategoryInput = z.infer<
-  typeof deactivateCategoryValidator
->;
-
-export type BulkCategoryIdsInput = z.infer<
-  typeof bulkCategoryIdsValidator
->;
+export type CreateCategoryInput = z.infer<typeof createCategoryValidator>;
+export type SuggestCategoryInput = z.infer<typeof suggestCategoryValidator>;
+export type UpdateCategoryInput = z.infer<typeof updateCategoryValidator>;
+export type CategoryIdInput = z.infer<typeof categoryIdValidator>;
+export type CategorySlugParam = z.infer<typeof categorySlugParamValidator>;
+export type CategoryTypeParam = z.infer<typeof categoryTypeParamValidator>;
+export type ListCategoriesQuery = z.infer<typeof listCategoriesValidator>;
+export type SearchCategoriesQuery = z.infer<typeof searchCategoriesValidator>;
+export type CategoryRootsQuery = z.infer<typeof categoryRootsQueryValidator>;
+export type CategoryTreeQuery = z.infer<typeof categoryTreeQueryValidator>;
+export type CategoryRelationsQuery = z.infer<typeof categoryRelationsQueryValidator>;
+export type MoveCategoryInput = z.infer<typeof moveCategoryValidator>;
+export type ReorderCategoriesInput = z.infer<typeof reorderCategoriesValidator>;
+export type UpdateCategoryStatusInput = z.infer<typeof updateCategoryStatusValidator>;
+export type DeactivateCategoryInput = z.infer<typeof deactivateCategoryValidator>;
+export type BulkCategoryIdsInput = z.infer<typeof bulkCategoryIdsValidator>;
+export type ApproveCategorySuggestionInput = z.infer<typeof approveCategorySuggestionValidator>;
+export type RejectCategorySuggestionInput = z.infer<typeof rejectCategorySuggestionValidator>;

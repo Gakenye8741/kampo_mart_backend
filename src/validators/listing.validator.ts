@@ -8,6 +8,7 @@ import { z } from "zod";
 
 const MAX_LISTING_IMAGES = 10;
 const MAX_PRICE_KES = 100_000_000;
+const MAX_URL_LENGTH = 2048; // NEW — image URL length cap
 
 const KENYAN_PHONE_REGEX = /^(?:254|\+254|0)?([17]\d{8})$/;
 
@@ -95,6 +96,7 @@ const imageUrlField = z
     .string({ error: "Image URL is required" })
     .trim()
     .url("Image URL must be a valid URL")
+    .max(MAX_URL_LENGTH, `Image URL cannot exceed ${MAX_URL_LENGTH} characters`) // NEW
     .refine(
         (value) => /^https?:\/\//i.test(value),
         "Image URL must start with http:// or https://"
@@ -195,6 +197,10 @@ export const reorderListingImagesValidator = z
  * sellerId is NOT accepted from the client. The controller sets it
  * from the authenticated user (req.user.id).
  * autoApprove is NOT accepted either; the server decides that.
+ *
+ * FIXED: `metadata` removed. It is an admin-only escape hatch.
+ *        If seller-side structured data is needed, add a dedicated
+ *        listing_attributes table rather than free-form JSON.
  */
 export const createListingValidator = z
     .object({
@@ -216,7 +222,7 @@ export const createListingValidator = z
         location: locationField.optional().nullable(),
         contactPhone: phoneField.optional().nullable(),
         contactWhatsapp: phoneField.optional().nullable(),
-        metadata: metadataField.optional().nullable(),
+        // metadata: REMOVED — admin-only field
 
         status: z
             .enum(["draft", "pending"], {
@@ -237,6 +243,8 @@ export const createListingValidator = z
  *
  * Protected fields (sellerId, campusId, status, counters, boosts)
  * are rejected by `.strict()`.
+ *
+ * FIXED: `metadata` removed (admin-only).
  */
 export const updateListingValidator = z
     .object({
@@ -253,7 +261,7 @@ export const updateListingValidator = z
         location: locationField.optional().nullable(),
         contactPhone: phoneField.optional().nullable(),
         contactWhatsapp: phoneField.optional().nullable(),
-        metadata: metadataField.optional().nullable(),
+        // metadata: REMOVED — admin-only field
     })
     .strict()
     .refine(

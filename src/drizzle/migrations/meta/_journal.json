@@ -15,6 +15,13 @@
       "when": 1797068048105,
       "tag": "0001_spooky_serpent_society",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797137282193,
+      "tag": "0002_ordinary_snowbird",
+      "breakpoints": true
     }
   ]
 }

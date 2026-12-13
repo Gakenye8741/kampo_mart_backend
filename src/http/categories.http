@@ -1,24 +1,81 @@
-```http
 ### =========================================================
 ### KAMPOMARKET — CATEGORIES API
 ### =========================================================
+### AUTH: session cookies are used (NOT Bearer tokens).
+###
+### - Sign in first via the auth endpoint; the API sets
+###   an httpOnly cookie on the response.
+### - Most HTTP clients (REST Client, Insomnia, Postman,
+###   Thunder Client) automatically store and resend cookies
+###   per host, so you usually do NOT need to add a header.
+###
+### - If you are testing from a stateless tool (curl, raw fetch),
+###   copy the cookie value from the login response and add:
+###       Cookie: <name>=<value>
+###   to any request that requires auth.
+###
+### - Every request below that requires auth is annotated
+###   with "[COOKIE: session]" in its header comment.
+### =========================================================
 
 @baseUrl = http://localhost:5000/api/categories
+@authUrl = http://localhost:5000/api/auth
 
 # Replace with real IDs returned from the create requests below
-@categoryId = 764f17d3-158c-4753-afa5-7958354d84cb
-@parentCategoryId = 764f17d3-158c-4753-afa5-7958354d84cb
+@categoryId = 3a7d4990-8691-4e28-abd2-e1de215e5781
+@parentCategoryId = 3a7d4990-8691-4e28-abd2-e1de215e5781
 @newParentId = 0f5a9d3e-6b27-4c8e-a1d4-5e9c7b3a2f11
+@suggestionId = 3b8c4d21-9f2e-4a71-b6c8-2d4e5f6a7b8c
 
-@categorySlug = electronics
+@categorySlug = phones-tablets
 @categoryName = Electronics
 @categoryType = marketplace
 
 ### =========================================================
-### 1. CREATE ROOT CATEGORY (ADMIN)
+### 0. AUTHENTICATION (do this first)
+### =========================================================
+### Sign in as an admin. The response sets an httpOnly
+### session cookie that every authenticated request below
+### will automatically use.
+### =========================================================
+
+### 0a. Sign in as ADMIN  [sets cookie]
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "admin@kampomarket.com",
+  "password": "Gakenye123#"
+}
+
+### 0b. Sign in as BUSINESS USER  [sets cookie]
+### Use this account for the suggestion endpoints (41-43).
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "business@example.com",
+  "password": "your-business-password"
+}
+
+### 0c. Verify current session  [COOKIE: session]
+GET {{authUrl}}/me
+Accept: application/json
+
+### 0d. Sign out  [clears cookie]
+POST {{authUrl}}/logout
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 1. CREATE ROOT CATEGORY (ADMIN)  [COOKIE: session]
 ### slug is optional — it is generated from the name when omitted
 ### =========================================================
 
+### =========================================================
+### 1. Electronics
+### =========================================================
 POST {{baseUrl}}
 Content-Type: application/json
 
@@ -27,8 +84,168 @@ Content-Type: application/json
   "slug": "electronics",
   "type": "marketplace",
   "parentId": null,
-  "iconUrl": "https://example.com/icons/electronics.png",
+  "iconUrl": "https://images.unsplash.com/photo-1498049794561-7780e7231661?auto=format&fit=crop&w=500&q=60",
   "sortOrder": 0,
+  "isActive": true
+}
+
+### =========================================================
+### 2. Phones & Tablets
+### =========================================================
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Phones & Tablets",
+  "slug": "phones-tablets",
+  "type": "marketplace",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=500&q=60",
+  "sortOrder": 1,
+  "isActive": true
+}
+
+### =========================================================
+### 3. Computers & Laptops
+### =========================================================
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Computers & Laptops",
+  "slug": "computers-laptops",
+  "type": "marketplace",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?w=800&q=80",
+  "sortOrder": 2,
+  "isActive": true
+}
+
+### =========================================================
+### 4. Furniture
+### =========================================================
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Furniture",
+  "slug": "furniture",
+  "type": "marketplace",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&w=600&q=70",
+  "sortOrder": 3,
+  "isActive": true
+}
+
+### =========================================================
+### 5. Books & Stationery
+### =========================================================
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Books & Stationery",
+  "slug": "books-stationery",
+  "type": "marketplace",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1512820790803-83ca734da794?w=600&h=450&fit=crop",
+  "sortOrder": 4,
+  "isActive": true
+}
+
+### =========================================================
+### 6. Fashion & Clothing
+### =========================================================
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Fashion & Clothing",
+  "slug": "fashion-clothing",
+  "type": "marketplace",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=1400&q=80",
+  "sortOrder": 5,
+  "isActive": true
+}
+
+### =========================================================
+### 7. Beauty & Personal Care
+### =========================================================
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Beauty & Personal Care",
+  "slug": "beauty-personal-care",
+  "type": "marketplace",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=600&h=450&fit=crop",
+  "sortOrder": 6,
+  "isActive": true
+}
+
+### =========================================================
+### 8. Sports & Fitness
+### =========================================================
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Sports & Fitness",
+  "slug": "sports-fitness",
+  "type": "marketplace",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=800&q=80",
+  "sortOrder": 7,
+  "isActive": true
+}
+
+### =========================================================
+### 9. Food & Beverages
+### =========================================================
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Food & Beverages",
+  "slug": "food-beverages",
+  "type": "marketplace",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?q=80&w=600&auto=format&fit=crop",
+  "sortOrder": 8,
+  "isActive": true
+}
+
+### =========================================================
+### 10. Hostel & Accommodation
+### =========================================================
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Hostel & Accommodation",
+  "slug": "hostel-accommodation",
+  "type": "marketplace",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=600&q=80",
+  "sortOrder": 9,
+  "isActive": true
+}
+
+### =========================================================
+### 11. Room & House Rentals
+### =========================================================
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Room & House Rentals",
+  "slug": "room-house-rentals",
+  "type": "marketplace",
+  "parentId": null,
+  "iconUrl": "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=800&q=80",
+  "sortOrder": 10,
   "isActive": true
 }
 
@@ -75,7 +292,7 @@ GET {{baseUrl}}?type={{categoryType}}&parentId=root&isActive=true&search=elec&pa
 Accept: application/json
 
 ### =========================================================
-### 6. GET ALL ACTIVE CATEGORIES (PUBLIC)
+### 6. GET ALL ACTIVE CATEGORIES (PUBLIC — no cookie)
 ### =========================================================
 
 GET {{baseUrl}}/active?type={{categoryType}}&page=1&limit=10
@@ -103,14 +320,14 @@ GET {{baseUrl}}/{{categoryId}}/details?activeOnly=false
 Accept: application/json
 
 ### =========================================================
-### 10. GET ACTIVE CATEGORY BY ID (PUBLIC)
+### 10. GET ACTIVE CATEGORY BY ID (PUBLIC — no cookie)
 ### =========================================================
 
 GET {{baseUrl}}/active/{{categoryId}}
 Accept: application/json
 
 ### =========================================================
-### 11. GET ACTIVE CATEGORY WITH PARENT & CHILDREN (PUBLIC)
+### 11. GET ACTIVE CATEGORY WITH PARENT & CHILDREN (PUBLIC — no cookie)
 ### =========================================================
 
 GET {{baseUrl}}/active/{{categoryId}}/details
@@ -131,14 +348,14 @@ GET {{baseUrl}}/slug/{{categorySlug}}/details?activeOnly=false
 Accept: application/json
 
 ### =========================================================
-### 14. GET ACTIVE CATEGORY BY SLUG (PUBLIC)
+### 14. GET ACTIVE CATEGORY BY SLUG (PUBLIC — no cookie)
 ### =========================================================
 
 GET {{baseUrl}}/active/slug/{{categorySlug}}
 Accept: application/json
 
 ### =========================================================
-### 15. GET ACTIVE CATEGORY WITH PARENT & CHILDREN BY SLUG (PUBLIC)
+### 15. GET ACTIVE CATEGORY WITH PARENT & CHILDREN BY SLUG (PUBLIC — no cookie)
 ### =========================================================
 
 GET {{baseUrl}}/active/slug/{{categorySlug}}/details
@@ -153,7 +370,7 @@ GET {{baseUrl}}/name/{{categoryName}}?type={{categoryType}}
 Accept: application/json
 
 ### =========================================================
-### 17. SEARCH CATEGORIES (PUBLIC)
+### 17. SEARCH CATEGORIES (PUBLIC — no cookie)
 ### =========================================================
 
 GET {{baseUrl}}/search?search=phone&type={{categoryType}}&page=1&limit=10
@@ -174,21 +391,21 @@ GET {{baseUrl}}/admin/tree?type={{categoryType}}&includeInactive=true
 Accept: application/json
 
 ### =========================================================
-### 20. GET ROOT CATEGORIES (PUBLIC)
+### 20. GET ROOT CATEGORIES (PUBLIC — no cookie)
 ### =========================================================
 
 GET {{baseUrl}}/roots?type={{categoryType}}
 Accept: application/json
 
 ### =========================================================
-### 21. GET CATEGORY TYPES (PUBLIC)
+### 21. GET CATEGORY TYPES (PUBLIC — no cookie)
 ### =========================================================
 
 GET {{baseUrl}}/types
 Accept: application/json
 
 ### =========================================================
-### 22. GET CATEGORIES BY TYPE (PUBLIC)
+### 22. GET CATEGORIES BY TYPE (PUBLIC — no cookie)
 ### types: marketplace, service, hostel, lost_found, project,
 ### opportunity, deal, event, business
 ### =========================================================
@@ -197,14 +414,14 @@ GET {{baseUrl}}/type/{{categoryType}}
 Accept: application/json
 
 ### =========================================================
-### 23. GET CHILD CATEGORIES (PUBLIC)
+### 23. GET CHILD CATEGORIES (PUBLIC — no cookie)
 ### =========================================================
 
 GET {{baseUrl}}/{{categoryId}}/children
 Accept: application/json
 
 ### =========================================================
-### 24. GET CATEGORY BREADCRUMB (PUBLIC)
+### 24. GET CATEGORY BREADCRUMB (PUBLIC — no cookie)
 ### =========================================================
 
 GET {{baseUrl}}/{{categoryId}}/breadcrumb
@@ -378,14 +595,94 @@ Accept: application/json
 ### Deactivate it instead (requests 32–34).
 ### =========================================================
 
-DELETE {{baseUrl}}/{{categoryId}}
+DELETE {{baseUrl}}/182e0f36-312c-466b-a8c2-49301bdeabb5
 Accept: application/json
 
 ### =========================================================
-### 44. VALIDATION TESTS (EXPECTED 400 / 409 RESPONSES)
+### 44. SUGGEST A CATEGORY (BUSINESS USER)  [COOKIE: session]
+### The suggested category is created as:
+###   - isActive = false
+###   - suggestionStatus = "pending"
+### A logged-in business account must be signed in (see 0b).
 ### =========================================================
 
-### 44a. Invalid category type  ->  400
+POST {{baseUrl}}/suggest
+Content-Type: application/json
+
+{
+  "name": "Solar Panels",
+  "type": "marketplace",
+  "parentId": "{{parentCategoryId}}",
+  "iconUrl": "https://images.unsplash.com/photo-1509391366360-2e959784a276?w=600&q=80",
+  "note": "We sell solar panels and inverters and need a dedicated category to list our products."
+}
+
+### =========================================================
+### 45. LIST MY SUGGESTIONS (BUSINESS USER)  [COOKIE: session]
+### Returns the current user's own suggestions + statuses.
+### =========================================================
+
+GET {{baseUrl}}/my-suggestions?page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 46. LIST PENDING SUGGESTIONS (ADMIN)  [COOKIE: session]
+### Admin review queue. Requires an admin cookie.
+### =========================================================
+
+GET {{baseUrl}}/admin/suggestions?page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 47. GET PENDING SUGGESTION COUNT (ADMIN)  [COOKIE: session]
+### Useful for badges in the admin navbar.
+### =========================================================
+
+GET {{baseUrl}}/admin/suggestions/count
+Accept: application/json
+
+### =========================================================
+### 48. APPROVE A SUGGESTION (ADMIN)  [COOKIE: session]
+### The admin can override name / slug / parent / sortOrder
+### before the category goes live.
+### =========================================================
+
+PATCH {{baseUrl}}/admin/suggestions/{{suggestionId}}/approve
+Content-Type: application/json
+
+{
+  "parentId": "{{parentCategoryId}}",
+  "sortOrder": 3
+}
+
+### 48b. Approve with a name override
+
+PATCH {{baseUrl}}/admin/suggestions/{{suggestionId}}/approve
+Content-Type: application/json
+
+{
+  "name": "Solar Panels & Inverters",
+  "slug": "solar-panels-inverters",
+  "parentId": "{{parentCategoryId}}"
+}
+
+### =========================================================
+### 49. REJECT A SUGGESTION (ADMIN)  [COOKIE: session]
+### Kept for audit history — never becomes visible.
+### =========================================================
+
+PATCH {{baseUrl}}/admin/suggestions/{{suggestionId}}/reject
+Content-Type: application/json
+
+{
+  "reason": "This category overlaps with the existing Electronics category. Please use Electronics for now."
+}
+
+### =========================================================
+### 50. VALIDATION TESTS (EXPECTED 400 / 401 / 409 RESPONSES)
+### =========================================================
+
+### 50a. Invalid category type  ->  400
 
 POST {{baseUrl}}
 Content-Type: application/json
@@ -395,7 +692,7 @@ Content-Type: application/json
   "type": "not_a_real_type"
 }
 
-### 44b. Invalid slug format  ->  400
+### 50b. Invalid slug format  ->  400
 
 POST {{baseUrl}}
 Content-Type: application/json
@@ -406,14 +703,14 @@ Content-Type: application/json
   "type": "marketplace"
 }
 
-### 44c. Empty update body  ->  400
+### 50c. Empty update body  ->  400
 
 PATCH {{baseUrl}}/{{categoryId}}
 Content-Type: application/json
 
 {}
 
-### 44d. Category as its own parent  ->  400
+### 50d. Category as its own parent  ->  400
 
 PATCH {{baseUrl}}/{{categoryId}}/move
 Content-Type: application/json
@@ -422,7 +719,7 @@ Content-Type: application/json
   "newParentId": "{{categoryId}}"
 }
 
-### 44e. Parent with a different type  ->  400
+### 50e. Parent with a different type  ->  400
 ### (use a parentId that belongs to e.g. a "service" category)
 
 POST {{baseUrl}}
@@ -434,7 +731,7 @@ Content-Type: application/json
   "parentId": "{{newParentId}}"
 }
 
-### 44f. Duplicate slug  ->  409
+### 50f. Duplicate slug  ->  409
 
 POST {{baseUrl}}
 Content-Type: application/json
@@ -445,8 +742,20 @@ Content-Type: application/json
   "type": "marketplace"
 }
 
-### 44g. Admin route without a token  ->  401 / 403
+### 50g. Admin route without a cookie  ->  401 / 403
+### (Run this after logging out — request 0d — or from a
+### private window so the session cookie is not sent.)
 
 GET {{baseUrl}}/stats
 Accept: application/json
-```
+
+### 50h. Suggest category without a cookie  ->  401 / 403
+
+POST {{baseUrl}}/suggest
+Content-Type: application/json
+
+{
+  "name": "Unauthenticated Test",
+  "type": "marketplace",
+  "note": "This should fail because no session cookie is present."
+}
