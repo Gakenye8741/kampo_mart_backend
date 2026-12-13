@@ -7,6 +7,7 @@ import {
   categories,
   tradeDeals,
   moderationActions,
+  verifications,
   listingStatusEnum,
   TInsertListing,
   TSelectListing,
@@ -35,6 +36,7 @@ import {
   inArray,
   sql,
   type SQL,
+  type SQLWrapper,
 } from "drizzle-orm";
 
 /* =========================================================
@@ -99,7 +101,10 @@ export type ListingSellerSummary = Pick<
   | "ratingCount"
   | "isPhoneVerified"
   | "createdAt"
->;
+> & {
+  /** True when the seller has an approved verification */
+  isVerified: boolean;
+};
 
 /**
  * Short category information shown on a listing.
@@ -414,6 +419,37 @@ const activeBoostCondition = sql`(${listings.isBoosted} = true AND (${listings.b
 
 /** 1 for an active boost, 0 otherwise (used for ordering). */
 const activeBoostRank = sql`CASE WHEN ${listings.isBoosted} = true AND (${listings.boostExpiresAt} IS NULL OR ${listings.boostExpiresAt} > now()) THEN 1 ELSE 0 END`;
+
+/** Verification types that earn the seller a "Verified" badge. */
+const VERIFIED_VERIFICATION_TYPES = ["seller", "business", "brand"] as const;
+
+const sellerColumns = {
+  id: true,
+  fullName: true,
+  avatarUrl: true,
+  trustTier: true,
+  ratingAvg: true,
+  ratingCount: true,
+  isPhoneVerified: true,
+  createdAt: true,
+} as const;
+
+/**
+ * Verified = the seller has an approved, unexpired verification
+ * (looked up in the verifications table by the seller's user id)
+ * of a type in VERIFIED_VERIFICATION_TYPES.
+ */
+const sellerIsVerifiedSql = (userId: SQLWrapper) =>
+  sql<boolean>`EXISTS (
+    SELECT 1 FROM "verifications" AS "v"
+    WHERE "v"."user_id" = ${userId}
+      AND "v"."status" = 'approved'
+      AND "v"."type" IN (${sql.join(
+        VERIFIED_VERIFICATION_TYPES.map((t) => sql`${t}`),
+        sql`, `
+      )})
+      AND ("v"."expires_at" IS NULL OR "v"."expires_at" > now())
+  )`;
 
 /* =========================================================
    INTERNAL HELPERS
@@ -923,16 +959,10 @@ const findListingCards = (
     offset,
     with: {
       seller: {
-        columns: {
-          id: true,
-          fullName: true,
-          avatarUrl: true,
-          trustTier: true,
-          ratingAvg: true,
-          ratingCount: true,
-          isPhoneVerified: true,
-          createdAt: true,
-        },
+        columns: sellerColumns,
+        extras: (fields) => ({
+          isVerified: sellerIsVerifiedSql(fields.id).as("is_verified"),
+        }),
       },
       category: {
         columns: {
@@ -960,16 +990,10 @@ const findListingDetails = (
     where,
     with: {
       seller: {
-        columns: {
-          id: true,
-          fullName: true,
-          avatarUrl: true,
-          trustTier: true,
-          ratingAvg: true,
-          ratingCount: true,
-          isPhoneVerified: true,
-          createdAt: true,
-        },
+        columns: sellerColumns,
+        extras: (fields) => ({
+          isVerified: sellerIsVerifiedSql(fields.id).as("is_verified"),
+        }),
       },
       campus: {
         columns: {
