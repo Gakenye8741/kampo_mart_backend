@@ -1,0 +1,134 @@
+###############################################################
+#  KAMPOMARKET — SERVICES & PROVIDERS (CLEAN TEST FILE)
+###############################################################
+
+@baseUrl     = http://localhost:5000/api
+@servicesUrl = {{baseUrl}}/services
+
+# Auth Credentials
+@userIdentifier  = programminggakenye@gmail.com
+@userPassword    = Gakenye123#
+@adminIdentifier = admin@kampomarket.test
+@adminPassword   = ChangeMe123!
+
+# Real IDs from your DB
+@campusId          = c07caa28-2257-4a06-bb4f-ba549a7ba052
+@serviceCategoryId = 559e7602-d54f-4d12-a597-98025d70a4f2
+
+
+###############################################################
+# STEP 1: LOG IN AS BUSINESS USER (Stack Group)
+# This user is "programminggakenye@gmail.com" with the role "business".
+###############################################################
+
+### 1.1 Login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "{{userIdentifier}}",
+  "password": "{{userPassword}}"
+}
+
+### 1.2 Confirm who you are (Look for "role": "business")
+GET {{baseUrl}}/auth/me
+
+
+###############################################################
+# STEP 2: CREATE A PROVIDER
+# Because you are a business, our code should auto-approve AND
+# auto-verify this provider.
+###############################################################
+
+### 2.1 Create Provider
+# @name createProvider
+POST {{servicesUrl}}/providers
+Content-Type: application/json
+
+{
+  "campusId": "{{campusId}}",
+  "name": "Stack Group Services",
+  "categoryId": "{{serviceCategoryId}}",
+  "description": "We provide top-tier tech and academic services on campus.",
+  "phone": "254789757454",
+  "whatsapp": "254789757454",
+  "email": "programminggakenye@gmail.com",
+  "address": "Student Centre",
+  "latitude": -1.2793,
+  "longitude": 36.8167,
+  "status": "pending"
+}
+
+### 2.2 Capture the new Provider ID
+@providerId = {{createProvider.response.body.data.provider.id}}
+
+
+###############################################################
+# STEP 3: VERIFY THE AUTO-VERIFICATION
+###############################################################
+
+### 3.1 Check my providers (Look for "isVerified": true)
+GET {{servicesUrl}}/providers/mine?page=1&limit=20
+Accept: application/json
+
+
+###############################################################
+# STEP 4: CREATE A SERVICE UNDER THE PROVIDER
+###############################################################
+
+### 4.1 Create Service
+# @name createService
+POST {{servicesUrl}}
+Content-Type: application/json
+
+{
+  "providerId": "{{providerId}}",
+  "title": "Campus Tech Support",
+  "description": "Laptop repairs, software installation, and IT support.",
+  "categoryId": "{{serviceCategoryId}}",
+  "priceMinKes": 500,
+  "priceMaxKes": 1500,
+  "pricingUnit": "per repair",
+  "status": "pending",
+  "images": [
+    { "url": "https://picsum.photos/seed/tech1/800/600", "isCover": true }
+  ]
+}
+
+### 4.2 Capture Service ID
+@serviceId = {{createService.response.body.data.service.id}}
+
+
+###############################################################
+# STEP 5: PUBLIC CHECK (NO LOGIN NEEDED)
+# This proves the frontend app will see the provider and service.
+###############################################################
+
+### 5.1 Public Provider Detail
+# Check the response: it should be 200 OK and have "isVerified": true
+GET {{servicesUrl}}/providers/{{providerId}}
+Accept: application/json
+
+### 5.2 Public Services Feed
+# Check the response: it should contain your new service
+GET {{servicesUrl}}?campusId={{campusId}}&page=1&limit=10
+Accept: application/json
+
+
+###############################################################
+# STEP 6: LOG IN AS ADMIN (To test Moderation)
+###############################################################
+
+### 6.1 Login Admin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "{{adminIdentifier}}",
+  "password": "{{adminPassword}}"
+}
+
+### 6.2 Admin View of All Providers
+# You should see the provider you just created here.
+GET {{servicesUrl}}/providers/admin?page=1&limit=20
+Accept: application/json

@@ -43,35 +43,14 @@ import {
    TYPES & INTERFACES
    ========================================================= */
 
-/**
- * Service status, derived from the service_status pgEnum
- * (draft, pending, active, suspended, removed).
- *
- * Providers and services share the same enum.
- */
 export type ServiceStatus = TSelectService["status"];
 export type ServiceProviderStatus = TSelectServiceProvider["status"];
 
-/**
- * The person performing an action.
- *
- * The service layer enforces ownership:
- * - Providers (owners) can only manage their own providers/services.
- * - Admins can manage everything.
- *
- * Controllers build this from the authenticated user:
- *   { id: req.user.id, role: req.user.role }
- */
 export interface ServiceActor {
   id: string;
   role: TSelectUser["role"];
 }
 
-/**
- * Public owner information that is safe to show on a provider page.
- *
- * Never includes phone, email, password hash, etc.
- */
 export type ServiceOwnerSummary = Pick<
   TSelectUser,
   | "id"
@@ -82,29 +61,16 @@ export type ServiceOwnerSummary = Pick<
   | "createdAt"
 >;
 
-/**
- * Short category information shown on providers and services.
- */
 export type ServiceCategorySummary = Pick<
   TSelectCategory,
   "id" | "name" | "slug" | "parentId"
 >;
 
-/**
- * Short campus information shown on providers and services.
- */
 export type ServiceCampusSummary = Pick<
   TSelectCampus,
   "id" | "name" | "slug" | "county" | "town"
 >;
 
-/**
- * Public provider information shown on a service card.
- *
- * A service directory is meant to be contacted, so the business
- * phone / WhatsApp numbers ARE public here (they are the
- * provider's business lines, not the owner's account phone).
- */
 export type ServiceProviderSummary = Pick<
   TSelectServiceProvider,
   | "id"
@@ -118,46 +84,22 @@ export type ServiceProviderSummary = Pick<
   | "whatsapp"
 >;
 
-/**
- * Provider card.
- *
- * Lightweight shape used in directories, search results
- * and campus pages.
- */
 export type ServiceProviderCard = TSelectServiceProvider & {
   category: ServiceCategorySummary | null;
   campus: ServiceCampusSummary;
 };
 
-/**
- * Full provider details.
- *
- * Includes the owner, campus, category and the provider's services.
- * Public callers only receive ACTIVE + available services.
- */
 export type ServiceProviderDetails = ServiceProviderCard & {
   owner: ServiceOwnerSummary;
   services: TSelectService[];
 };
 
-/**
- * Service card.
- *
- * Lightweight shape used in feeds and search results.
- * Contains only the cover image.
- */
 export type ServiceCard = TSelectService & {
   provider: ServiceProviderSummary;
   category: ServiceCategorySummary | null;
   images: TSelectServiceImage[];
 };
 
-/**
- * Full service details.
- *
- * Includes the provider, campus, category and every image
- * (cover image first).
- */
 export type ServiceDetails = TSelectService & {
   provider: ServiceProviderSummary;
   campus: ServiceCampusSummary;
@@ -165,10 +107,6 @@ export type ServiceDetails = TSelectService & {
   images: TSelectServiceImage[];
 };
 
-/**
- * Supported provider sorting fields.
- * "distance" requires nearLatitude + nearLongitude.
- */
 export type ServiceProviderSortBy =
   | "createdAt"
   | "updatedAt"
@@ -178,10 +116,6 @@ export type ServiceProviderSortBy =
   | "viewCount"
   | "distance";
 
-/**
- * Supported service sorting fields.
- * "providerRating" sorts by the owning provider's average rating.
- */
 export type ServiceSortBy =
   | "createdAt"
   | "updatedAt"
@@ -191,107 +125,52 @@ export type ServiceSortBy =
 
 export type ServiceSortOrder = "asc" | "desc";
 
-/**
- * Provider filters.
- *
- * Used by:
- * - Service directory
- * - Search and filtering interfaces
- * - Owner dashboards ("My providers")
- * - Admin moderation queue
- */
 export interface ListServiceProvidersFilters {
   search?: string;
   campusId?: string;
-
   categoryId?: string;
-  /** Include providers from child categories (default: true) */
   includeSubcategories?: boolean;
-
   ownerId?: string;
   status?: ServiceProviderStatus | ServiceProviderStatus[];
   isVerified?: boolean;
-  /** Minimum average rating (0 - 5) */
   minRating?: number;
-
-  /** "Near me" search. All three must be supplied together. */
   nearLatitude?: number;
   nearLongitude?: number;
   radiusKm?: number;
-
-  /** Only providers that may be shown to the public (active) */
   publicOnly?: boolean;
-  /** Include soft-deleted providers (admin only) */
   includeDeleted?: boolean;
-  /** Show verified providers first (default: false) */
   verifiedFirst?: boolean;
-
   page?: number;
   limit?: number;
-
   sortBy?: ServiceProviderSortBy;
   sortOrder?: ServiceSortOrder;
 }
 
-/**
- * Service filters.
- *
- * Used by:
- * - Services feed
- * - Search and filtering interfaces
- * - Owner dashboards ("My services")
- * - Admin moderation queue
- */
 export interface ListServicesFilters {
   search?: string;
   campusId?: string;
-
   categoryId?: string;
-  /** Include services from child categories (default: true) */
   includeSubcategories?: boolean;
-
   providerId?: string;
-  /** Services belonging to any provider owned by this user */
   ownerId?: string;
-
   status?: ServiceStatus | ServiceStatus[];
-  /** Owner-controlled availability toggle */
   isActive?: boolean;
-
-  /**
-   * Price range filter. A service matches when its price range
-   * OVERLAPS the requested range.
-   */
   minPriceKes?: number;
   maxPriceKes?: number;
-  /** Also return "contact for a quote" services without prices */
   includeUnpriced?: boolean;
   pricingUnit?: string;
-
   providerVerified?: boolean;
   minProviderRating?: number;
-
   createdAfter?: Date;
   excludeId?: string;
-
-  /**
-   * Only services that may be shown to the public:
-   * service active + available AND provider active + not deleted.
-   */
   publicOnly?: boolean;
-  /** Include soft-deleted ("removed") services (admin only) */
   includeRemoved?: boolean;
-
   page?: number;
   limit?: number;
-
   sortBy?: ServiceSortBy;
   sortOrder?: ServiceSortOrder;
 }
 
-/**
- * Pagination metadata.
- */
 export interface ServicePagination {
   page: number;
   limit: number;
@@ -311,23 +190,12 @@ export interface PaginatedServices {
   pagination: ServicePagination;
 }
 
-/**
- * Image supplied when creating or adding service images.
- */
 export interface ServiceImageInput {
   url: string;
   sortOrder?: number;
   isCover?: boolean;
 }
 
-/**
- * Required and optional fields when creating a provider.
- *
- * Server-controlled fields cannot be supplied:
- * - id, slug, createdAt, updatedAt, deletedAt
- * - isVerified, ratingAvg, ratingCount, viewCount
- * - status (only "draft" or "pending" can be requested)
- */
 export type CreateServiceProviderPayload = Pick<
   TInsertServiceProvider,
   "ownerId" | "campusId" | "name"
@@ -345,34 +213,16 @@ export type CreateServiceProviderPayload = Pick<
       | "address"
     >
   > & {
-    /** Decimal degrees. Must be supplied together with longitude. */
     latitude?: number | null;
     longitude?: number | null;
     status?: "draft" | "pending";
   };
 
 export interface CreateServiceProviderOptions {
-  /**
-   * Publish immediately (skip moderation).
-   * Intended for trusted owners or admins.
-   */
   autoApprove?: boolean;
-  /**
-   * The caller. Required so the service can enforce that
-   * owners can only create providers for their own campus.
-   */
   actor: ServiceActor;
 }
 
-/**
- * Allowed provider update fields.
- *
- * Prevents clients from changing:
- * - id, slug, ownerId, campusId
- * - status (use the status services)
- * - isVerified (use the verification services)
- * - ratingAvg, ratingCount, viewCount
- */
 export type UpdateServiceProviderPayload = Partial<
   Pick<
     TInsertServiceProvider,
@@ -392,18 +242,9 @@ export type UpdateServiceProviderPayload = Partial<
 };
 
 export interface UpdateServiceProviderOptions {
-  /**
-   * When an owner edits the name, description or category of an
-   * ACTIVE provider, send it back to "pending" for re-approval.
-   */
   requireReapproval?: boolean;
 }
 
-/**
- * Required and optional fields when creating a service.
- *
- * The campus is ALWAYS inherited from the provider.
- */
 export type CreateServicePayload = Pick<
   TInsertService,
   "providerId" | "title" | "description"
@@ -418,22 +259,10 @@ export type CreateServicePayload = Pick<
   };
 
 export interface CreateServiceOptions {
-  /**
-   * Publish immediately (skip moderation).
-   * Only applies when the provider itself is active.
-   */
   autoApprove?: boolean;
   actor: ServiceActor;
 }
 
-/**
- * Allowed service update fields.
- *
- * Prevents clients from changing:
- * - id, providerId, campusId
- * - status (use the status services)
- * - isActive (use setServiceAvailabilityService)
- */
 export type UpdateServicePayload = Partial<
   Pick<
     TInsertService,
@@ -447,17 +276,11 @@ export type UpdateServicePayload = Partial<
 >;
 
 export interface UpdateServiceOptions {
-  /**
-   * When an owner edits the title, description or category of an
-   * ACTIVE service, send it back to "pending" for re-approval.
-   */
   requireReapproval?: boolean;
 }
 
 export interface ChangeServiceStatusOptions {
-  /** Moderation note (stored in the admin audit log) */
   reason?: string;
-  /** Publish immediately when moving to "pending" */
   autoApprove?: boolean;
 }
 
@@ -466,9 +289,6 @@ export interface ReorderServiceImageItem {
   sortOrder: number;
 }
 
-/**
- * Admin dashboard statistics (providers).
- */
 export interface ServiceProviderStats {
   total: number;
   byStatus: Record<string, number>;
@@ -476,9 +296,6 @@ export interface ServiceProviderStats {
   averageRating: number;
 }
 
-/**
- * Admin dashboard statistics (services).
- */
 export interface ServiceStats {
   total: number;
   byStatus: Record<string, number>;
@@ -486,9 +303,6 @@ export interface ServiceStats {
   averageMinPriceKes: number;
 }
 
-/**
- * Owner dashboard statistics.
- */
 export interface OwnerServiceStats {
   providers: {
     total: number;
@@ -515,30 +329,12 @@ export interface ServiceCategoryCount {
    CONSTANTS
    ========================================================= */
 
-/** Maximum images per service. */
 const MAX_SERVICE_IMAGES = 10;
-
-/** Maximum price (KES). */
 const MAX_PRICE_KES = 100_000_000;
-
-/** Maximum (non-removed) providers per owner. */
 const MAX_PROVIDERS_PER_OWNER = 5;
-
-/** Maximum (non-removed) services per provider. */
 const MAX_SERVICES_PER_PROVIDER = 50;
-
-/** Statuses that count as "open" for limits and duplicate checks. */
 const OPEN_STATUSES: ServiceStatus[] = ["draft", "pending", "active"];
 
-/**
- * Status changes owners may make themselves.
- *
- * Owners can never publish directly (pending -> active), which is
- * reserved for admins / autoApprove. Suspended items can only be
- * reinstated by an admin. Removal goes through the delete services.
- *
- * Shared by providers and services (same enum).
- */
 const OWNER_STATUS_TRANSITIONS: Record<ServiceStatus, ServiceStatus[]> = {
   draft: ["pending"],
   pending: ["draft"],
@@ -546,8 +342,6 @@ const OWNER_STATUS_TRANSITIONS: Record<ServiceStatus, ServiceStatus[]> = {
   suspended: [],
   removed: [],
 };
-
-/* ---- Reusable column selections (keep API shapes consistent) ---- */
 
 const ownerSummaryColumns = {
   id: true,
@@ -592,9 +386,6 @@ const providerSummaryColumns = {
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type DbExecutor = typeof db | DbTransaction;
 
-/**
- * Normalizes pagination values.
- */
 const normalizePagination = (page?: number, limit?: number) => {
   const safePage =
     Number.isFinite(page) && page ? Math.max(1, Math.floor(page)) : 1;
@@ -628,17 +419,10 @@ const buildPagination = (
   };
 };
 
-/**
- * Escapes LIKE wildcards so user input is matched literally.
- * Use together with `ILIKE ... ESCAPE '\'`.
- */
 const escapeLike = (value: string): string => {
   return value.replace(/[\\%_]/g, "\\$&");
 };
 
-/**
- * Builds a `%term%` pattern string safe for `ILIKE ESCAPE '\'`.
- */
 const sqlPattern = (value: string): string => {
   return `%${escapeLike(value)}%`;
 };
@@ -666,13 +450,6 @@ const isValidHttpUrl = (value: string): boolean => {
   }
 };
 
-/**
- * Records an admin moderation action.
- *
- * The moderation_actions enum only covers listings / users, so
- * service moderation is written to admin_audit_logs instead.
- * The rejection / suspension reason lives in `metadata.reason`.
- */
 const recordAdminAction = async (
   executor: DbExecutor,
   adminId: string,
@@ -690,9 +467,6 @@ const recordAdminAction = async (
   });
 };
 
-/**
- * Requires a moderation reason of at least 3 characters.
- */
 const requireReason = (reason: string | undefined, label: string): string => {
   const value = reason?.trim();
 
@@ -749,9 +523,6 @@ const cleanServiceDescription = (description: string): string => {
   return value;
 };
 
-/**
- * Provider descriptions are optional.
- */
 const cleanProviderDescription = (
   description: string | null | undefined
 ): string | null | undefined => {
@@ -782,9 +553,6 @@ const cleanAddress = (
   return value;
 };
 
-/**
- * Validates an optional image URL (logo / cover).
- */
 const cleanOptionalUrl = (
   url: string | null | undefined,
   label: string
@@ -816,10 +584,6 @@ const cleanEmail = (
   return value;
 };
 
-/**
- * Normalizes Kenyan phone numbers to 254XXXXXXXXX.
- * Required for WhatsApp and M-Pesa integrations.
- */
 const cleanPhone = (
   phone: string | null | undefined
 ): string | null | undefined => {
@@ -843,16 +607,6 @@ const cleanPhone = (
   return value;
 };
 
-/**
- * Validates a coordinate pair.
- *
- * - Both undefined  -> undefined (no change)
- * - Both null       -> clears the location
- * - Both numbers    -> validated and stored as numeric strings
- * - Anything else   -> error (they must be supplied together)
- *
- * Drizzle's numeric() columns use strings, hence the conversion.
- */
 const cleanCoordinates = (
   latitude: number | null | undefined,
   longitude: number | null | undefined
@@ -906,9 +660,6 @@ const cleanOptionalPrice = (
   return value;
 };
 
-/**
- * Validates the FINAL min / max pair (after merging with stored values).
- */
 const assertValidPriceRange = (
   min: number | null | undefined,
   max: number | null | undefined
@@ -933,15 +684,6 @@ const cleanPricingUnit = (
   return value;
 };
 
-/**
- * Cleans, validates and orders service images.
- *
- * - Removes blank URLs
- * - Rejects invalid URLs
- * - Enforces the image limit
- * - Re-numbers sortOrder from 0
- * - Guarantees exactly ONE cover image
- */
 const normalizeImages = (images: ServiceImageInput[]) => {
   const cleaned = images
     .map((image) => ({
@@ -976,9 +718,6 @@ const normalizeImages = (images: ServiceImageInput[]) => {
 
 /* ---------------------- Slugs ---------------------- */
 
-/**
- * Converts a name into a URL-safe slug.
- */
 const slugify = (value: string): string => {
   const slug = value
     .toLowerCase()
@@ -991,13 +730,6 @@ const slugify = (value: string): string => {
   return slug || "provider";
 };
 
-/**
- * Generates a unique provider slug.
- *
- * "campus-cuts" -> "campus-cuts" -> "campus-cuts-4f2a" ...
- * The unique index on the column is still the final guard against
- * a concurrent insert.
- */
 const generateUniqueProviderSlug = async (name: string): Promise<string> => {
   const base = slugify(name);
 
@@ -1020,9 +752,6 @@ const generateUniqueProviderSlug = async (name: string): Promise<string> => {
 
 /* ---------------------- Lookups & guards ---------------------- */
 
-/**
- * Finds a (non-deleted) provider or throws.
- */
 const findProviderOrThrow = async (
   id: string,
   includeDeleted = false
@@ -1040,13 +769,6 @@ const findProviderOrThrow = async (
   return provider;
 };
 
-/**
- * Finds a service (and the provider that owns it) or throws.
- *
- * Services have no deletedAt column. "removed" is the soft-delete
- * state, so removed services are hidden unless includeRemoved is true.
- * A service whose provider was soft-deleted is also hidden.
- */
 const findServiceWithProviderOrThrow = async (
   id: string,
   includeRemoved = false
@@ -1071,10 +793,6 @@ const findServiceWithProviderOrThrow = async (
   return { service, provider };
 };
 
-/**
- * Only the provider's owner or an admin may modify a provider
- * (and therefore its services).
- */
 const assertProviderOwnerOrAdmin = (
   provider: TSelectServiceProvider,
   actor: ServiceActor
@@ -1084,10 +802,6 @@ const assertProviderOwnerOrAdmin = (
   }
 };
 
-/**
- * Owners cannot edit suspended or removed providers.
- * Admins can edit anything.
- */
 const assertProviderEditable = (
   provider: TSelectServiceProvider,
   actor: ServiceActor
@@ -1105,10 +819,6 @@ const assertProviderEditable = (
   }
 };
 
-/**
- * Owners cannot edit suspended or removed services.
- * Admins can edit anything.
- */
 const assertServiceEditable = (
   service: TSelectService,
   actor: ServiceActor
@@ -1126,10 +836,6 @@ const assertServiceEditable = (
   }
 };
 
-/**
- * A provider's / service's category must exist, be active, be
- * approved (not a pending suggestion) and be a "service" category.
- */
 const assertValidServiceCategory = async (
   categoryId: string
 ): Promise<void> => {
@@ -1156,10 +862,6 @@ const assertValidServiceCategory = async (
   }
 };
 
-/**
- * Resolves the category filter into a list of IDs
- * (the category plus all of its descendants by default).
- */
 const resolveCategoryIds = async (filters: {
   categoryId?: string;
   includeSubcategories?: boolean;
@@ -1175,11 +877,6 @@ const resolveCategoryIds = async (filters: {
 
 /* ---------------------- SQL fragments ---------------------- */
 
-/**
- * Great-circle distance (km) between a point and a provider.
- * Parameters are cast to float8 so Postgres can resolve the
- * trig function overloads.
- */
 const distanceKmSql = (latitude: number, longitude: number): SQL<number> => {
   return sql<number>`(6371 * acos(LEAST(1, GREATEST(-1,
     cos(radians(${latitude}::float8)) * cos(radians(${serviceProviders.latitude}::float8))
@@ -1188,15 +885,6 @@ const distanceKmSql = (latitude: number, longitude: number): SQL<number> => {
   ))))`;
 };
 
-/**
- * A service is publicly visible when:
- * - the service itself is active AND marked available, and
- * - its provider is active AND not soft-deleted.
- *
- * NOTE: services have no `providerStatus` column, so the provider
- * check is a correlated EXISTS sub-query. Suspending a provider
- * therefore hides all of its services instantly, with no cascade.
- */
 const publicServiceVisibility = (): SQL => {
   return and(
     eq(services.status, "active"),
@@ -1216,17 +904,10 @@ const publicServiceVisibility = (): SQL => {
   ) as SQL;
 };
 
-/** The owning provider's average rating (used for ordering). */
 const providerRatingSql = sql`(SELECT ${serviceProviders.ratingAvg} FROM ${serviceProviders} WHERE ${serviceProviders.id} = ${services.providerId})`;
 
 /* ---------------------- Query builders: providers ---------------------- */
 
-/**
- * Builds reusable provider filters.
- *
- * Search / address use `ILIKE ... ESCAPE '\'` so `%` and `_`
- * in user input are matched literally.
- */
 const buildProviderConditions = (
   filters: Partial<ListServiceProvidersFilters>,
   categoryIds?: string[]
@@ -1356,9 +1037,6 @@ const getProviderOrderBy = (
   return orderBy;
 };
 
-/**
- * Loads provider cards (category and campus).
- */
 const findProviderCards = (
   where: SQL | undefined,
   orderBy: SQL[],
@@ -1377,13 +1055,6 @@ const findProviderCards = (
   });
 };
 
-/**
- * Loads one provider with owner, campus, category and services.
- *
- * `servicesWhere` decides which services come back:
- * - public callers: active + available only
- * - owners / admins: every non-removed service
- */
 const findProviderDetails = (
   where: SQL | undefined,
   servicesWhere: SQL | undefined
@@ -1410,9 +1081,6 @@ const OWNER_PROVIDER_SERVICES_WHERE = (): SQL => ne(services.status, "removed");
 
 /* ---------------------- Query builders: services ---------------------- */
 
-/**
- * Builds reusable service filters.
- */
 const buildServiceConditions = (
   filters: Partial<ListServicesFilters>,
   categoryIds?: string[]
@@ -1506,9 +1174,6 @@ const buildServiceConditions = (
     conditions.push(eq(services.isActive, isActive));
   }
 
-  // Price OVERLAP: the service's [min, max] must intersect the
-  // requested [minPriceKes, maxPriceKes]. A service with only one
-  // price bound is treated as a fixed price.
   if (minPriceKes !== undefined || maxPriceKes !== undefined) {
     const priceParts: SQL[] = [];
 
@@ -1587,7 +1252,6 @@ const getServiceOrderBy = (filters: Partial<ListServicesFilters>): SQL[] => {
   const orderBy: SQL[] = [];
 
   if (sortBy === "priceMinKes") {
-    // Unpriced ("contact for a quote") services always go last.
     orderBy.push(
       direction === "asc"
         ? sql`${services.priceMinKes} ASC NULLS LAST`
@@ -1615,9 +1279,6 @@ const getServiceOrderBy = (filters: Partial<ListServicesFilters>): SQL[] => {
   return orderBy;
 };
 
-/**
- * Loads service cards (provider, category and cover image).
- */
 const findServiceCards = (
   where: SQL | undefined,
   orderBy: SQL[],
@@ -1640,9 +1301,6 @@ const findServiceCards = (
   });
 };
 
-/**
- * Loads one service with provider, campus, category and all images.
- */
 const findServiceDetails = (
   where: SQL | undefined
 ): Promise<ServiceDetails | undefined> => {
@@ -1663,25 +1321,6 @@ const findServiceDetails = (
    PROVIDER — CREATE
    ========================================================= */
 
-/**
- * Creates a new service provider (a business / freelancer profile).
- *
- * Features:
- * - Validates name, description, contact details, URLs and coordinates.
- * - Checks the owner exists and is active.
- * - Checks the campus exists and is active.
- * - Non-admin owners can only create providers for their own campus.
- * - Checks the category is an active, approved "service" category.
- * - Limits providers per owner.
- * - Blocks a duplicate provider name for the same owner.
- * - Generates a unique URL slug.
- * - Defaults the business phone to the owner's phone.
- *
- * Status:
- * - "draft"   when requested
- * - "pending" by default (awaits admin approval)
- * - "active"  when options.autoApprove is true
- */
 export const createServiceProviderService = async (
   payload: CreateServiceProviderPayload,
   options: CreateServiceProviderOptions
@@ -1696,6 +1335,7 @@ export const createServiceProviderService = async (
   const address = cleanAddress(payload.address);
   const coordinates = cleanCoordinates(payload.latitude, payload.longitude);
 
+  // ✅ Added role to fetch
   const owner = await db.query.users.findFirst({
     where: and(eq(users.id, payload.ownerId), isNull(users.deletedAt)),
     columns: {
@@ -1703,6 +1343,7 @@ export const createServiceProviderService = async (
       campusId: true,
       phone: true,
       isActive: true,
+      role: true, // 👈 Added role
     },
   });
 
@@ -1762,8 +1403,10 @@ export const createServiceProviderService = async (
 
   const requestedStatus = payload.status ?? "pending";
 
+  // ✅ Auto approve & auto verify if business
+  const isBusiness = owner.role === "business";
   const status: ServiceProviderStatus =
-    requestedStatus === "pending" && options.autoApprove
+    requestedStatus === "pending" && (options.autoApprove || isBusiness)
       ? "active"
       : requestedStatus;
 
@@ -1787,6 +1430,7 @@ export const createServiceProviderService = async (
       latitude: coordinates?.latitude ?? null,
       longitude: coordinates?.longitude ?? null,
       status,
+      isVerified: isBusiness ? true : false, // ✅ Auto verify
     })
     .returning();
 
@@ -1810,11 +1454,6 @@ export const createServiceProviderService = async (
    PROVIDER — READ
    ========================================================= */
 
-/**
- * Retrieves a plain provider row by UUID.
- *
- * Excludes soft-deleted providers unless includeDeleted is true.
- */
 export const getServiceProviderByIdService = async (
   id: string,
   includeDeleted = false
@@ -1826,9 +1465,6 @@ export const getServiceProviderByIdService = async (
   });
 };
 
-/**
- * Retrieves a plain provider row by slug.
- */
 export const getServiceProviderBySlugService = async (
   slug: string
 ): Promise<TSelectServiceProvider | undefined> => {
@@ -1840,12 +1476,6 @@ export const getServiceProviderBySlugService = async (
   });
 };
 
-/**
- * Retrieves full provider details for the public (by UUID).
- *
- * Only ACTIVE providers are visible, and only their active +
- * available services are returned.
- */
 export const getPublicServiceProviderDetailsByIdService = async (
   id: string
 ): Promise<ServiceProviderDetails | undefined> => {
@@ -1859,11 +1489,6 @@ export const getPublicServiceProviderDetailsByIdService = async (
   );
 };
 
-/**
- * Retrieves full provider details for the public (by slug).
- *
- * Powers friendly URLs such as /services/campus-cuts.
- */
 export const getPublicServiceProviderDetailsBySlugService = async (
   slug: string
 ): Promise<ServiceProviderDetails | undefined> => {
@@ -1877,12 +1502,6 @@ export const getPublicServiceProviderDetailsBySlugService = async (
   );
 };
 
-/**
- * Retrieves full provider details for the provider's owner.
- *
- * Admins can open any provider; owners only their own.
- * Includes every status and every non-removed service.
- */
 export const getServiceProviderDetailsForActorService = async (
   id: string,
   actor: ServiceActor
@@ -1903,11 +1522,6 @@ export const getServiceProviderDetailsForActorService = async (
   return details;
 };
 
-/**
- * Retrieves several public provider cards by ID.
- *
- * Keeps the order of the IDs you pass in.
- */
 export const getServiceProvidersByIdsService = async (
   ids: string[],
   publicOnly = true
@@ -1938,15 +1552,6 @@ export const getServiceProvidersByIdsService = async (
     .filter((row): row is ServiceProviderCard => Boolean(row));
 };
 
-/**
- * Increments a provider's view counter.
- *
- * - Atomic (no read-modify-write race).
- * - Only counts publicly visible providers.
- * - Does not count the owner viewing their own page.
- *
- * (Individual services have no view counter in the schema.)
- */
 export const incrementServiceProviderViewCountService = async (
   id: string,
   viewerId?: string
@@ -1976,22 +1581,6 @@ export const incrementServiceProviderViewCountService = async (
    PROVIDER — LIST / SEARCH / FILTER / PAGINATION
    ========================================================= */
 
-/**
- * Retrieves providers with:
- *
- * - Search by name, description or address
- * - Campus filtering
- * - Category filtering (including child categories)
- * - Owner, status, verified and minimum-rating filtering
- * - "Near me" radius search with distance sorting
- * - Pagination
- * - Sorting (with optional verified-first ordering)
- *
- * Returns provider cards (category and campus).
- *
- * Admins can retrieve every status.
- * Public endpoints should use getPublicServiceProvidersService.
- */
 export const listServiceProvidersService = async (
   filters: ListServiceProvidersFilters = {}
 ): Promise<PaginatedServiceProviders> => {
@@ -2037,11 +1626,6 @@ export const listServiceProvidersService = async (
   };
 };
 
-/**
- * Retrieves the public provider directory.
- *
- * Only ACTIVE providers. Verified providers first by default.
- */
 export const getPublicServiceProvidersService = async (
   filters: Omit<
     ListServiceProvidersFilters,
@@ -2055,9 +1639,6 @@ export const getPublicServiceProvidersService = async (
   });
 };
 
-/**
- * Searches the public provider directory.
- */
 export const searchServiceProvidersService = async (
   search: string,
   filters: Omit<
@@ -2078,9 +1659,6 @@ export const searchServiceProvidersService = async (
   });
 };
 
-/**
- * Retrieves active providers for a campus.
- */
 export const getServiceProvidersByCampusService = async (
   campusId: string,
   filters: Omit<
@@ -2100,9 +1678,6 @@ export const getServiceProvidersByCampusService = async (
   return getPublicServiceProvidersService({ ...filters, campusId });
 };
 
-/**
- * Retrieves active providers in a category (and its child categories).
- */
 export const getServiceProvidersByCategoryService = async (
   categoryId: string,
   filters: Omit<
@@ -2113,11 +1688,6 @@ export const getServiceProvidersByCategoryService = async (
   return getPublicServiceProvidersService({ ...filters, categoryId });
 };
 
-/**
- * Retrieves an owner's providers for their own dashboard.
- *
- * Includes every status except soft-deleted providers.
- */
 export const getMyServiceProvidersService = async (
   ownerId: string,
   filters: Omit<ListServiceProvidersFilters, "ownerId" | "includeDeleted"> = {}
@@ -2125,11 +1695,6 @@ export const getMyServiceProvidersService = async (
   return listServiceProvidersService({ ...filters, ownerId });
 };
 
-/**
- * Retrieves providers waiting for admin approval.
- *
- * Oldest first, so the longest-waiting providers are reviewed first.
- */
 export const getPendingServiceProvidersService = async (
   filters: Omit<ListServiceProvidersFilters, "status" | "publicOnly"> = {}
 ): Promise<PaginatedServiceProviders> => {
@@ -2142,13 +1707,6 @@ export const getPendingServiceProvidersService = async (
   });
 };
 
-/**
- * Retrieves top-rated verified providers.
- *
- * Useful for "Featured providers" carousels.
- * Requires at least `minRatingCount` ratings so one 5-star review
- * does not outrank a provider with 80 reviews.
- */
 export const getFeaturedServiceProvidersService = async (
   campusId?: string,
   limit = 10,
@@ -2176,9 +1734,6 @@ export const getFeaturedServiceProvidersService = async (
   );
 };
 
-/**
- * Retrieves the newest active providers.
- */
 export const getLatestServiceProvidersService = async (
   campusId?: string,
   limit = 12
@@ -2199,27 +1754,6 @@ export const getLatestServiceProvidersService = async (
    PROVIDER — UPDATE
    ========================================================= */
 
-/**
- * Updates provider information.
- *
- * Supports:
- * - Name (slug stays stable so shared links keep working)
- * - Description, category, address and coordinates
- * - Phone / WhatsApp / email
- * - Logo and cover images
- *
- * Prevents:
- * - Updating a nonexistent provider.
- * - Editing a provider you do not own (unless admin).
- * - Editing suspended or removed providers (unless admin).
- * - Changing protected fields (owner, campus, status, verification, counters).
- *
- * Side effects (owners only):
- * - Renaming a VERIFIED provider removes its verified badge, so a
- *   verified name can't be swapped for something else.
- * - With options.requireReapproval, changing the name, description
- *   or category of an ACTIVE provider sends it back to "pending".
- */
 export const updateServiceProviderService = async (
   id: string,
   actor: ServiceActor,
@@ -2236,6 +1770,11 @@ export const updateServiceProviderService = async (
   }
 
   const changes: Partial<TInsertServiceProvider> = {};
+
+  // ✅ Ensure business users maintain verified status
+  if (actor.role === "business" && !provider.isVerified) {
+    changes.isVerified = true;
+  }
 
   if (updates.name !== undefined) {
     const name = cleanProviderName(updates.name);
@@ -2305,7 +1844,8 @@ export const updateServiceProviderService = async (
 
   const ownerEdit = !isAdminActor(actor);
 
-  if (ownerEdit && nameChanged && provider.isVerified) {
+  // ✅ Ensure business users do not lose verification on update
+  if (ownerEdit && nameChanged && provider.isVerified && actor.role !== "business") {
     changes.isVerified = false;
   }
 
@@ -2313,7 +1853,8 @@ export const updateServiceProviderService = async (
     options.requireReapproval &&
     ownerEdit &&
     provider.status === "active" &&
-    contentChanged
+    contentChanged &&
+    actor.role !== "business" // ✅ Businesses skip re-approval
   ) {
     changes.status = "pending";
   }
@@ -2344,23 +1885,6 @@ export const updateServiceProviderService = async (
    PROVIDER — STATUS MANAGEMENT
    ========================================================= */
 
-/**
- * Changes a provider's status.
- *
- * Owners may only make the transitions in OWNER_STATUS_TRANSITIONS:
- *   draft   -> pending
- *   pending -> draft
- *   active  -> draft
- *
- * Admins may move a provider to any other status.
- *
- * Side effects:
- * - When an admin moderates someone else's provider, an entry is
- *   written to admin_audit_logs (with the reason).
- * - With options.autoApprove, "pending" becomes "active".
- * - A provider that is not active hides all of its services from
- *   the public automatically (see publicServiceVisibility).
- */
 export const changeServiceProviderStatusService = async (
   id: string,
   newStatus: ServiceProviderStatus,
@@ -2417,9 +1941,6 @@ export const changeServiceProviderStatusService = async (
   });
 };
 
-/**
- * Sends a draft provider for admin approval (draft -> pending).
- */
 export const submitServiceProviderForReviewService = async (
   id: string,
   actor: ServiceActor,
@@ -2434,9 +1955,6 @@ export const submitServiceProviderForReviewService = async (
   return changeServiceProviderStatusService(id, "pending", actor, options);
 };
 
-/**
- * Takes an active provider offline (active -> draft).
- */
 export const unpublishServiceProviderService = async (
   id: string,
   actor: ServiceActor
@@ -2450,9 +1968,6 @@ export const unpublishServiceProviderService = async (
   return changeServiceProviderStatusService(id, "draft", actor);
 };
 
-/**
- * Approves a pending provider (admin only).
- */
 export const approveServiceProviderService = async (
   id: string,
   admin: ServiceActor
@@ -2468,11 +1983,6 @@ export const approveServiceProviderService = async (
   return changeServiceProviderStatusService(id, "active", admin);
 };
 
-/**
- * Rejects a pending provider (admin only).
- *
- * A reason is required. It is stored in the audit log.
- */
 export const rejectServiceProviderService = async (
   id: string,
   admin: ServiceActor,
@@ -2492,12 +2002,6 @@ export const rejectServiceProviderService = async (
   });
 };
 
-/**
- * Suspends an active provider (admin only).
- *
- * All of its services disappear from public results until it is
- * reinstated. A reason is required.
- */
 export const suspendServiceProviderService = async (
   id: string,
   admin: ServiceActor,
@@ -2517,9 +2021,6 @@ export const suspendServiceProviderService = async (
   });
 };
 
-/**
- * Reinstates a suspended provider (admin only).
- */
 export const reinstateServiceProviderService = async (
   id: string,
   admin: ServiceActor
@@ -2537,12 +2038,6 @@ export const reinstateServiceProviderService = async (
   });
 };
 
-/**
- * Approves many pending providers at once (admin only).
- *
- * Providers that are not pending (or do not exist) are skipped.
- * One audit-log entry is written per approved provider.
- */
 export const approveServiceProvidersBulkService = async (
   ids: string[],
   admin: ServiceActor
@@ -2595,13 +2090,6 @@ export const approveServiceProvidersBulkService = async (
    PROVIDER — VERIFICATION BADGE & RATING
    ========================================================= */
 
-/**
- * Marks a provider as verified (admin only).
- *
- * Called after the provider's verification request (see the
- * verifications table) has been approved. Only active providers
- * can be verified.
- */
 export const verifyServiceProviderService = async (
   id: string,
   admin: ServiceActor
@@ -2635,9 +2123,6 @@ export const verifyServiceProviderService = async (
   });
 };
 
-/**
- * Removes a provider's verified badge (admin only).
- */
 export const unverifyServiceProviderService = async (
   id: string,
   admin: ServiceActor,
@@ -2670,15 +2155,6 @@ export const unverifyServiceProviderService = async (
   });
 };
 
-/**
- * Recalculates a provider's rating from PUBLISHED reviews on any of
- * its services.
- *
- * Call this from the reviews module whenever a service review is
- * created, hidden, removed or deleted. Recomputing from scratch
- * (instead of incrementing) keeps the numbers correct even when
- * reviews are edited or moderated.
- */
 export const refreshServiceProviderRatingService = async (
   providerId: string
 ): Promise<TSelectServiceProvider> => {
@@ -2718,21 +2194,6 @@ export const refreshServiceProviderRatingService = async (
    PROVIDER — DELETE / RESTORE
    ========================================================= */
 
-/**
- * Soft-deletes a provider.
- *
- * IMPORTANT:
- * Providers are referenced by services, reviews and reports, so they
- * are never physically removed here. The provider is marked "removed"
- * and deletedAt is set.
- *
- * Rules:
- * - Only the owner or an admin can delete.
- * - ALL of the provider's services are removed in the same
- *   transaction (status "removed", isActive false).
- * - When an admin deletes someone else's provider, an audit-log
- *   entry is recorded.
- */
 export const deleteServiceProviderService = async (
   id: string,
   actor: ServiceActor,
@@ -2773,13 +2234,6 @@ export const deleteServiceProviderService = async (
   });
 };
 
-/**
- * Restores a soft-deleted provider (admin only).
- *
- * The provider returns to "pending" so it is reviewed again.
- * Its services stay "removed" - the owner re-creates or an admin
- * restores the ones that should come back.
- */
 export const restoreServiceProviderService = async (
   id: string,
   admin: ServiceActor
@@ -2813,26 +2267,6 @@ export const restoreServiceProviderService = async (
    SERVICE — CREATE
    ========================================================= */
 
-/**
- * Creates a new service under a provider, together with its images.
- *
- * Features:
- * - Validates title, description, price range and pricing unit.
- * - Checks the provider exists, is owned by the actor (or actor is
- *   admin) and is not suspended / removed.
- * - The campus is inherited from the provider.
- * - Checks the category is an active, approved "service" category.
- * - Limits services per provider.
- * - Blocks a duplicate title under the same provider.
- * - Saves the service and images in ONE transaction.
- * - Guarantees exactly one cover image.
- *
- * Status:
- * - "draft"   when requested
- * - "pending" by default (awaits admin approval)
- * - "active"  when options.autoApprove is true AND the provider is
- *             already active (otherwise it stays "pending")
- */
 export const createServiceService = async (
   payload: CreateServicePayload,
   images: ServiceImageInput[] = [],
@@ -2944,11 +2378,6 @@ export const createServiceService = async (
    SERVICE — READ BY ID
    ========================================================= */
 
-/**
- * Retrieves a plain service row by UUID.
- *
- * Excludes removed services unless includeRemoved is true.
- */
 export const getServiceByIdService = async (
   id: string,
   includeRemoved = false
@@ -2960,12 +2389,6 @@ export const getServiceByIdService = async (
   });
 };
 
-/**
- * Retrieves full service details by UUID: provider, campus,
- * category and all images.
- *
- * Includes every status (admin / owner use).
- */
 export const getServiceDetailsByIdService = async (
   id: string,
   includeRemoved = false
@@ -2977,23 +2400,12 @@ export const getServiceDetailsByIdService = async (
   );
 };
 
-/**
- * Retrieves full service details for the public.
- *
- * Only services that are active + available AND whose provider is
- * active and not deleted are visible.
- */
 export const getPublicServiceDetailsByIdService = async (
   id: string
 ): Promise<ServiceDetails | undefined> => {
   return findServiceDetails(and(eq(services.id, id), publicServiceVisibility()));
 };
 
-/**
- * Retrieves full service details for the provider's owner.
- *
- * Admins can open any service; owners only their own.
- */
 export const getServiceDetailsForActorService = async (
   id: string,
   actor: ServiceActor
@@ -3013,11 +2425,6 @@ export const getServiceDetailsForActorService = async (
   return details;
 };
 
-/**
- * Retrieves several public service cards by ID.
- *
- * Keeps the order of the IDs you pass in.
- */
 export const getServicesByIdsService = async (
   ids: string[],
   publicOnly = true
@@ -3052,24 +2459,6 @@ export const getServicesByIdsService = async (
    SERVICE — LIST / SEARCH / FILTER / PAGINATION
    ========================================================= */
 
-/**
- * Retrieves services with:
- *
- * - Search by title, description or provider name
- * - Campus filtering
- * - Category filtering (including child categories)
- * - Provider / owner filtering
- * - Status and availability filtering
- * - Price-range OVERLAP filtering (optionally including unpriced)
- * - Provider verified / minimum-rating filtering
- * - Pagination
- * - Sorting (including by provider rating)
- *
- * Returns service cards (provider, category, cover image).
- *
- * Admins can retrieve every status.
- * Public endpoints should use getPublicServicesService.
- */
 export const listServicesService = async (
   filters: ListServicesFilters = {}
 ): Promise<PaginatedServices> => {
@@ -3103,12 +2492,6 @@ export const listServicesService = async (
   };
 };
 
-/**
- * Retrieves the public services feed.
- *
- * Only services that are publicly visible
- * (see publicServiceVisibility).
- */
 export const getPublicServicesService = async (
   filters: Omit<
     ListServicesFilters,
@@ -3121,9 +2504,6 @@ export const getPublicServicesService = async (
   });
 };
 
-/**
- * Searches the public services feed.
- */
 export const searchServicesService = async (
   search: string,
   filters: Omit<
@@ -3142,9 +2522,6 @@ export const searchServicesService = async (
   });
 };
 
-/**
- * Retrieves public services for a campus.
- */
 export const getServicesByCampusService = async (
   campusId: string,
   filters: Omit<
@@ -3164,9 +2541,6 @@ export const getServicesByCampusService = async (
   return getPublicServicesService({ ...filters, campusId });
 };
 
-/**
- * Retrieves public services in a category (and its child categories).
- */
 export const getServicesByCategoryService = async (
   categoryId: string,
   filters: Omit<
@@ -3177,10 +2551,6 @@ export const getServicesByCategoryService = async (
   return getPublicServicesService({ ...filters, categoryId });
 };
 
-/**
- * Retrieves the public services of one provider
- * (provider profile page).
- */
 export const getServicesByProviderService = async (
   providerId: string,
   filters: Omit<
@@ -3191,11 +2561,6 @@ export const getServicesByProviderService = async (
   return getPublicServicesService({ ...filters, providerId });
 };
 
-/**
- * Retrieves an owner's services for their own dashboard.
- *
- * Includes every status except removed services.
- */
 export const getMyServicesService = async (
   ownerId: string,
   filters: Omit<ListServicesFilters, "ownerId" | "includeRemoved"> = {}
@@ -3203,11 +2568,6 @@ export const getMyServicesService = async (
   return listServicesService({ ...filters, ownerId });
 };
 
-/**
- * Retrieves services waiting for admin approval.
- *
- * Oldest first, so the longest-waiting services are reviewed first.
- */
 export const getPendingServicesService = async (
   filters: Omit<ListServicesFilters, "status" | "publicOnly"> = {}
 ): Promise<PaginatedServices> => {
@@ -3219,9 +2579,6 @@ export const getPendingServicesService = async (
   });
 };
 
-/**
- * Retrieves the newest public services.
- */
 export const getLatestServicesService = async (
   campusId?: string,
   limit = 12
@@ -3238,11 +2595,6 @@ export const getLatestServicesService = async (
   return result.data;
 };
 
-/**
- * Retrieves services from the best-rated providers.
- *
- * Useful for "Top rated" carousels.
- */
 export const getTopRatedServicesService = async (
   campusId?: string,
   limit = 12
@@ -3260,16 +2612,6 @@ export const getTopRatedServicesService = async (
   return result.data;
 };
 
-/**
- * Retrieves services related to a given service.
- *
- * Same campus and same category, newest first, excluding the
- * service itself.
- *
- * If the same-campus pool has fewer than `limit` results, the gap
- * is filled with same-category services from other campuses so
- * small campuses do not get an empty "Related" row.
- */
 export const getRelatedServicesService = async (
   serviceId: string,
   limit = 8
@@ -3321,26 +2663,6 @@ export const getRelatedServicesService = async (
    SERVICE — UPDATE
    ========================================================= */
 
-/**
- * Updates service information.
- *
- * Supports:
- * - Title and description
- * - Category
- * - Price range and pricing unit
- *
- * Prevents:
- * - Updating a nonexistent service.
- * - Editing a service you do not own (unless admin).
- * - Editing suspended or removed services (unless admin).
- * - Changing protected fields (provider, campus, status, availability).
- * - A minimum price higher than the maximum price (the check uses
- *   the MERGED values, so updating only one bound is still validated).
- *
- * With options.requireReapproval, an owner who changes the title,
- * description or category of an ACTIVE service sends it back to
- * "pending" for re-approval.
- */
 export const updateServiceService = async (
   id: string,
   actor: ServiceActor,
@@ -3440,11 +2762,6 @@ export const updateServiceService = async (
   return details;
 };
 
-/**
- * Updates only the price range of a service.
- *
- * Handy for quick "change my rates" actions.
- */
 export const updateServicePriceService = async (
   id: string,
   actor: ServiceActor,
@@ -3485,12 +2802,6 @@ export const updateServicePriceService = async (
   return updated;
 };
 
-/**
- * Toggles a service's availability WITHOUT changing its moderation
- * status (for example "fully booked this week").
- *
- * Unavailable services stay approved but are hidden from the public.
- */
 export const setServiceAvailabilityService = async (
   id: string,
   actor: ServiceActor,
@@ -3524,24 +2835,6 @@ export const setServiceAvailabilityService = async (
    SERVICE — STATUS MANAGEMENT
    ========================================================= */
 
-/**
- * Changes a service's status.
- *
- * Owners may only make the transitions in OWNER_STATUS_TRANSITIONS:
- *   draft   -> pending
- *   pending -> draft
- *   active  -> draft
- *
- * Admins may move a service to any other status.
- *
- * Rules:
- * - A service can only become ACTIVE when its provider is active.
- * - With options.autoApprove, "pending" becomes "active" only when
- *   the provider is active (otherwise it stays pending).
- * - Moving to "removed" also turns availability off.
- * - When an admin moderates someone else's service, an entry is
- *   written to admin_audit_logs (with the reason).
- */
 export const changeServiceStatusService = async (
   id: string,
   newStatus: ServiceStatus,
@@ -3606,9 +2899,6 @@ export const changeServiceStatusService = async (
   });
 };
 
-/**
- * Sends a draft service for admin approval (draft -> pending).
- */
 export const submitServiceForReviewService = async (
   id: string,
   actor: ServiceActor,
@@ -3623,9 +2913,6 @@ export const submitServiceForReviewService = async (
   return changeServiceStatusService(id, "pending", actor, options);
 };
 
-/**
- * Takes an active service offline (active -> draft).
- */
 export const unpublishServiceService = async (
   id: string,
   actor: ServiceActor
@@ -3639,11 +2926,6 @@ export const unpublishServiceService = async (
   return changeServiceStatusService(id, "draft", actor);
 };
 
-/**
- * Approves a pending service (admin only).
- *
- * The provider must already be active.
- */
 export const approveServiceService = async (
   id: string,
   admin: ServiceActor
@@ -3659,11 +2941,6 @@ export const approveServiceService = async (
   return changeServiceStatusService(id, "active", admin);
 };
 
-/**
- * Rejects a pending service (admin only).
- *
- * A reason is required. It is stored in the audit log.
- */
 export const rejectServiceService = async (
   id: string,
   admin: ServiceActor,
@@ -3683,9 +2960,6 @@ export const rejectServiceService = async (
   });
 };
 
-/**
- * Suspends an active service (admin only). A reason is required.
- */
 export const suspendServiceService = async (
   id: string,
   admin: ServiceActor,
@@ -3705,9 +2979,6 @@ export const suspendServiceService = async (
   });
 };
 
-/**
- * Reinstates a suspended service (admin only).
- */
 export const reinstateServiceService = async (
   id: string,
   admin: ServiceActor
@@ -3725,13 +2996,6 @@ export const reinstateServiceService = async (
   });
 };
 
-/**
- * Approves many pending services at once (admin only).
- *
- * Services are skipped when they are not pending, do not exist,
- * or belong to a provider that is not active. One audit-log entry
- * is written per approved service.
- */
 export const approveServicesBulkService = async (
   ids: string[],
   admin: ServiceActor
@@ -3795,9 +3059,6 @@ export const approveServicesBulkService = async (
    SERVICE — IMAGES
    ========================================================= */
 
-/**
- * Retrieves a service's images (cover image first).
- */
 export const getServiceImagesService = async (
   serviceId: string
 ): Promise<TSelectServiceImage[]> => {
@@ -3808,14 +3069,6 @@ export const getServiceImagesService = async (
     .orderBy(desc(serviceImages.isCover), asc(serviceImages.sortOrder));
 };
 
-/**
- * Adds images to an existing service.
- *
- * - Enforces the image limit.
- * - If an incoming image is flagged as the cover, it replaces the
- *   current cover.
- * - If the service has no cover yet, the first new image becomes it.
- */
 export const addServiceImagesService = async (
   serviceId: string,
   actor: ServiceActor,
@@ -3879,14 +3132,6 @@ export const addServiceImagesService = async (
   return getServiceImagesService(serviceId);
 };
 
-/**
- * Removes one image from a service.
- *
- * If the removed image was the cover, the next image becomes the cover.
- *
- * Returns the removed image so the controller can also delete the
- * file from storage (Cloudinary, S3, ...).
- */
 export const removeServiceImageService = async (
   serviceId: string,
   imageId: string,
@@ -3931,9 +3176,6 @@ export const removeServiceImageService = async (
   return image;
 };
 
-/**
- * Sets a service's cover image.
- */
 export const setServiceCoverImageService = async (
   serviceId: string,
   imageId: string,
@@ -3971,12 +3213,6 @@ export const setServiceCoverImageService = async (
   return getServiceImagesService(serviceId);
 };
 
-/**
- * Reorders a service's images.
- *
- * Every image ID must belong to the service.
- * Runs in a single transaction.
- */
 export const reorderServiceImagesService = async (
   serviceId: string,
   actor: ServiceActor,
@@ -4027,19 +3263,6 @@ export const reorderServiceImagesService = async (
    SERVICE — DELETE / RESTORE
    ========================================================= */
 
-/**
- * Soft-deletes a service.
- *
- * IMPORTANT:
- * Services are referenced by reviews and reports, so they are never
- * physically removed here. The service has no deletedAt column, so
- * "removed" status + isActive = false IS the soft delete.
- *
- * Rules:
- * - Only the provider's owner or an admin can delete.
- * - When an admin deletes someone else's service, an audit-log
- *   entry is recorded.
- */
 export const deleteServiceService = async (
   id: string,
   actor: ServiceActor,
@@ -4073,12 +3296,6 @@ export const deleteServiceService = async (
   });
 };
 
-/**
- * Restores a removed service (admin only).
- *
- * The service returns to "pending" so it is reviewed again.
- * Its provider must not be deleted.
- */
 export const restoreServiceService = async (
   id: string,
   admin: ServiceActor
@@ -4114,15 +3331,6 @@ export const restoreServiceService = async (
   });
 };
 
-/**
- * Permanently deletes a removed service (admin only).
- *
- * Images, reviews and reports cascade per the schema rules. Because
- * reviews are deleted too, the provider's rating is recalculated.
- *
- * Returns the image URLs so the controller can also delete the
- * files from storage.
- */
 export const permanentlyDeleteServiceService = async (
   id: string,
   admin: ServiceActor
@@ -4175,9 +3383,6 @@ export const permanentlyDeleteServiceService = async (
    CHECK EXISTENCE / OWNERSHIP
    ========================================================= */
 
-/**
- * Checks whether a provider exists (and is not deleted).
- */
 export const serviceProviderExistsService = async (
   id: string
 ): Promise<boolean> => {
@@ -4189,9 +3394,6 @@ export const serviceProviderExistsService = async (
   return Boolean(provider);
 };
 
-/**
- * Checks whether a service exists (and is not removed).
- */
 export const serviceExistsService = async (id: string): Promise<boolean> => {
   const service = await db.query.services.findFirst({
     where: and(eq(services.id, id), ne(services.status, "removed")),
@@ -4201,9 +3403,6 @@ export const serviceExistsService = async (id: string): Promise<boolean> => {
   return Boolean(service);
 };
 
-/**
- * Checks whether a user owns a provider.
- */
 export const isServiceProviderOwnerService = async (
   id: string,
   userId: string
@@ -4220,9 +3419,6 @@ export const isServiceProviderOwnerService = async (
   return Boolean(provider);
 };
 
-/**
- * Checks whether a user owns a service (through its provider).
- */
 export const isServiceOwnerService = async (
   id: string,
   userId: string
@@ -4254,10 +3450,6 @@ export const isServiceOwnerService = async (
    COUNT
    ========================================================= */
 
-/**
- * Counts providers matching the same filters as
- * listServiceProvidersService (pagination and sorting are ignored).
- */
 export const countServiceProvidersService = async (
   filters: ListServiceProvidersFilters = {}
 ): Promise<number> => {
@@ -4272,10 +3464,6 @@ export const countServiceProvidersService = async (
   return Number(result?.total ?? 0);
 };
 
-/**
- * Counts services matching the same filters as listServicesService
- * (pagination and sorting are ignored).
- */
 export const countServicesService = async (
   filters: ListServicesFilters = {}
 ): Promise<number> => {
@@ -4290,17 +3478,11 @@ export const countServicesService = async (
   return Number(result?.total ?? 0);
 };
 
-/**
- * Counts providers waiting for approval.
- */
 export const countPendingServiceProvidersService =
   async (): Promise<number> => {
     return countServiceProvidersService({ status: "pending" });
   };
 
-/**
- * Counts services waiting for approval.
- */
 export const countPendingServicesService = async (): Promise<number> => {
   return countServicesService({ status: "pending" });
 };
@@ -4309,17 +3491,6 @@ export const countPendingServicesService = async (): Promise<number> => {
    DASHBOARD STATISTICS
    ========================================================= */
 
-/**
- * Retrieves provider statistics for the admin dashboard.
- *
- * Useful for:
- * - Total providers
- * - Providers per status
- * - Verified providers
- * - Average rating of active providers (that have ratings)
- *
- * Optionally restricted to one campus.
- */
 export const getServiceProviderStatsService = async (
   campusId?: string
 ): Promise<ServiceProviderStats> => {
@@ -4384,17 +3555,6 @@ export const getServiceProviderStatsService = async (
   };
 };
 
-/**
- * Retrieves service statistics for the admin dashboard.
- *
- * Useful for:
- * - Total services
- * - Services per status
- * - Active services currently switched to unavailable
- * - Average starting price of active services
- *
- * Optionally restricted to one campus.
- */
 export const getServiceStatsService = async (
   campusId?: string
 ): Promise<ServiceStats> => {
@@ -4452,13 +3612,6 @@ export const getServiceStatsService = async (
   };
 };
 
-/**
- * Retrieves an owner's dashboard statistics.
- *
- * Useful for:
- * - Providers per status and total profile views
- * - Services per status across all of the owner's providers
- */
 export const getOwnerServiceStatsService = async (
   ownerId: string
 ): Promise<OwnerServiceStats> => {
@@ -4531,12 +3684,6 @@ export const getOwnerServiceStatsService = async (
   };
 };
 
-/**
- * Retrieves the lowest and highest price of public services.
- *
- * Useful for price filter sliders. Supports campus and
- * category (with children) filters. Unpriced services are ignored.
- */
 export const getServicePriceRangeService = async (
   filters: Pick<
     ListServicesFilters,
@@ -4564,14 +3711,6 @@ export const getServicePriceRangeService = async (
   };
 };
 
-/**
- * Counts public services per category.
- *
- * Services with `categoryId: null` are excluded so the UI does not
- * render an "Uncategorized (N)" chip.
- *
- * Useful for showing "Haircuts (24)" next to each category.
- */
 export const getServiceCountsByCategoryService = async (
   campusId?: string
 ): Promise<ServiceCategoryCount[]> => {

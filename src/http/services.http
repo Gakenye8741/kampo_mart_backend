@@ -29,28 +29,44 @@
 
 # ------ SERVICE categories (created via the API) ----------
 
+# Haircuts & Grooming
 @serviceCategoryId       = 559e7602-d54f-4d12-a597-98025d70a4f2  
 
- # Haircuts & Grooming
+# Tutoring & Coaching
 @tutoringCategoryId      = 5d98e636-f07c-4a23-b88d-41cf9967d4e3 
-  # Tutoring & Coaching
+
+# Laundry & Cleaning
 @laundryCategoryId       = 9b844ddc-1a00-4149-8ec9-7d5364ebc9f0
 
-
-# 
-Laundry & Cleaning
+# Printing & Document Services
 @printingCategoryId      = 08ec66c5-1f81-45e7-b2ee-a739b44a8a25  
- # Printing & Document Services
+
+# Photography & Videography
 @photographyCategoryId   = a2a8615a-044a-49eb-88f0-22d0ebc46fe6  
- # Photography & Videography
-@repairsCategoryId       = 34a67a30-8fd1-4747-8e85-adaca758f80e   # Repairs & Maintenance
-@cateringCategoryId      = 5fdc05a1-3507-44d0-a532-e750eb466b2d   # Catering & Food Services
-@eventPlanningCategoryId = 563bd413-7628-4c11-b252-56bf8ff51c64   # Event Planning
-@beautySpaCategoryId     = a0556e5d-1b05-43d8-b8dd-fefcdacd45bb   # Beauty & Spa
-@designCategoryId        = cc8ed987-cb23-4cb9-9073-2e5ee7b7a0bd   # Graphic Design & Branding
-@fitnessCategoryId       = c638756e-68f6-401d-9229-df1c2e9162f0   # Fitness Training
-@carWashCategoryId       = 61f06621-7bb3-4a8c-9f7a-33b2c17f495f   # Car Wash & Auto Services
-@deliveryCategoryId      = 06118dfc-41e1-4d5d-a4ff-5fac825435e3   # Delivery & Errands
+
+# Repairs & Maintenance
+@repairsCategoryId       = 34a67a30-8fd1-4747-8e85-adaca758f80e   
+
+# Catering & Food Services
+@cateringCategoryId      = 5fdc05a1-3507-44d0-a532-e750eb466b2d   
+
+# Event Planning
+@eventPlanningCategoryId = 563bd413-7628-4c11-b252-56bf8ff51c64   
+
+# Beauty & Spa
+@beautySpaCategoryId     = a0556e5d-1b05-43d8-b8dd-fefcdacd45bb   
+
+# Graphic Design & Branding
+@designCategoryId        = cc8ed987-cb23-4cb9-9073-2e5ee7b7a0bd   
+
+# Fitness Training
+@fitnessCategoryId       = c638756e-68f6-401d-9229-df1c2e9162f0   
+
+# Car Wash & Auto Services
+@carWashCategoryId       = 61f06621-7bb3-4a8c-9f7a-33b2c17f495f   
+
+# Delivery & Errands
+@deliveryCategoryId      = 06118dfc-41e1-4d5d-a4ff-5fac825435e3   
 
 # A marketplace category — used ONLY for negative tests
 @marketplaceCategoryId = 3a7d4990-8691-4e28-abd2-e1de215e5781
@@ -59,17 +75,17 @@ Laundry & Cleaning
 # Placeholder / capture variables
 ###########################################################
 
-@providerId  = 00000000-0000-4000-8000-000000000101
-@providerId2 = 00000000-0000-4000-8000-000000000111
-@providerId3 = 7bdb62c9-cfd7-40a4-8a81-c0deb6f31a97
-@providerId4 = 00000000-0000-4000-8000-000000000131
-@providerId5 = 00000000-0000-4000-8000-000000000141
+@providerId  = {{createProvider1.response.body.data.provider.id}}
+@providerId2 = {{createProvider2.response.body.data.provider.id}}
+@providerId3 = {{createProvider3.response.body.data.provider.id}}
+@providerId4 = {{createProvider4.response.body.data.provider.id}}
+@providerId5 = {{createProvider5.response.body.data.provider.id}}
 
-@serviceId   = 00000000-0000-4000-8000-000000000102
-@serviceId2  = 00000000-0000-4000-8000-000000000112
-@serviceId3  = 7bdb62c9-cfd7-40a4-8a81-c0deb6f31a97
-@serviceId4  = 00000000-0000-4000-8000-000000000132
-@serviceId5  = 00000000-0000-4000-8000-000000000142
+@serviceId   = {{createService1.response.body.data.service.id}}
+@serviceId2  = {{createService2.response.body.data.service.id}}
+@serviceId3  = {{createService3.response.body.data.service.id}}
+@serviceId4  = {{createService4.response.body.data.service.id}}
+@serviceId5  = {{createService5.response.body.data.service.id}}
 
 @imageId     = 00000000-0000-4000-8000-000000000103
 @imageId2    = 00000000-0000-4000-8000-000000000104
@@ -311,13 +327,6 @@ Content-Type: application/json
   "status": "pending"
 }
 
-### Capture the 5 provider ids
-@providerId  = 7bdb62c9-cfd7-40a4-8a81-c0deb6f31a97
-@providerId2 = {{createProvider2.response.body.data.provider.id}}
-@providerId3 = {{createProvider3.response.body.data.provider.id}}
-@providerId4 = {{createProvider4.response.body.data.provider.id}}
-@providerId5 = {{createProvider5.response.body.data.provider.id}}
-
 ### My providers (should now show 5)
 GET {{servicesUrl}}/providers/mine?page=1&limit=20
 Accept: application/json
@@ -423,13 +432,6 @@ Content-Type: application/json
   ]
 }
 
-### Capture the 5 service ids
-@serviceId  = {{createService1.response.body.data.service.id}}
-@serviceId2 = {{createService2.response.body.data.service.id}}
-@serviceId3 = {{createService3.response.body.data.service.id}}
-@serviceId4 = {{createService4.response.body.data.service.id}}
-@serviceId5 = {{createService5.response.body.data.service.id}}
-
 ### My services (should show 5)
 GET {{servicesUrl}}/mine?page=1&limit=20
 Accept: application/json
@@ -450,8 +452,7 @@ Accept: application/json
 GET {{servicesUrl}}/providers/{{providerId}}/manage
 Accept: application/json
 
-### Provider by slug (use the slug returned by createProvider1)
-# Replace @slug above after running C1 if you want to test this
+### Provider by slug
 GET {{servicesUrl}}/providers/slug/{{slug}}
 Accept: application/json
 
@@ -742,7 +743,6 @@ Content-Type: application/json
 }
 
 ### Set cover image
-# Replace @imageId2 with a real id from the images list above
 PATCH {{servicesUrl}}/{{serviceId}}/images/{{imageId2}}/cover
 Accept: application/json
 
@@ -929,3 +929,16 @@ POST {{servicesUrl}}/admin/{{serviceId}}/approve
 ### Admin provider stats without a session -> 401 / 403
 # @no-cookie-jar
 GET {{servicesUrl}}/providers/stats
+
+### My providers
+GET {{servicesUrl}}/providers/mine?page=1&limit=20
+Accept: application/json
+
+### LOGIN AS BUSINESS USER
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "identifier": "programminggakenye@gmail.com",
+  "password": "Gakenye123#"
+}

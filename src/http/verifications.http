@@ -248,7 +248,7 @@ Accept: application/json
 
 ### F1. Approve -> 200
 # The owner's Service Providers are now isVerified = true
-PATCH {{verifUrl}}/admin/{{verificationId}}/review
+PATCH {{verifUrl}}/admin/18af8ef1-404f-49d5-8d77-d05233f0f6ce/review
 Content-Type: application/json
 
 {
