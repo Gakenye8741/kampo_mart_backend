@@ -1,0 +1,395 @@
+###############################################################
+#  KAMPOMARKET — VERIFICATIONS API TESTS
+#  VS Code REST Client Extension (humao.rest-client)
+#
+#  AUTH: HttpOnly session cookie (kmp_session).
+#  - Log in first — the REST Client stores and resends the
+#    cookie automatically for every request on the same host.
+#  - Do NOT add an Authorization: Bearer header.
+#
+#  RUN ORDER:
+#    A. Login as USER (the provider)
+#    B. User applies for verification
+#    C. User views their history & status
+#    D. Login as ADMIN
+#    E. Admin views the queue
+#    F. Admin approves/rejects
+#    G. Admin stats & counts
+#
+#  IMPORTANT NOTE:
+#  Verifications are tied to the USER, not directly to a service.
+#  When an admin approves a "business" or "student" verification,
+#  the system automatically sets `isVerified = true` on ALL service
+#  providers owned by that user.
+###############################################################
+
+@baseUrl      = http://localhost:5000/api
+@authUrl      = http://localhost:5000/api/auth
+@verifUrl     = {{baseUrl}}/verifications
+
+###########################################################
+# AUTH CREDENTIALS
+###########################################################
+
+@userIdentifier  = programminggakenye@gmail.com
+@userPassword    = Gakenye123#
+@adminIdentifier = codewithgakenye@gmail.com
+@adminPassword   = {{$dotenv ADMIN_PASSWORD}}
+
+###########################################################
+# PLACEHOLDER IDS (replace with real ones after creating)
+###########################################################
+
+@verificationId = 00000000-0000-4000-8000-000000000999
+@missingId      = 00000000-0000-4000-8000-000000000000
+
+
+###############################################################
+# A. LOGIN AS USER
+###############################################################
+
+### LOGIN USER
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "identifier": "{{userIdentifier}}",
+  "password": "{{userPassword}}"
+}
+
+### Who am I? (verify you are the provider account)
+GET {{authUrl}}/me
+Accept: application/json
+
+
+###############################################################
+# B. USER — APPLY FOR VERIFICATION
+###############################################################
+
+### B0. Check my current status before applying
+# Should return isVerified: false
+GET {{verifUrl}}/status
+Accept: application/json
+
+### B1. Submit business verification -> 201
+# @name createVerification
+POST {{verifUrl}}
+Content-Type: application/json
+
+{
+  "type": "business",
+  "businessName": "Stack Group",
+  "idNumber": "12345678",
+  "documents": [
+    {
+      "documentType": "business_permit",
+      "fileUrl": "https://res.cloudinary.com/demo/image/upload/permit.pdf"
+    },
+    {
+      "documentType": "national_id",
+      "fileUrl": "https://res.cloudinary.com/demo/image/upload/id.jpg"
+    }
+  ]
+}
+
+### Capture the created verification ID
+@verificationId = {{createVerification.response.body.data.verification.id}}
+# (Or paste a real UUID here if using the standalone file)
+
+### B2. Duplicate request -> 409 (You already have a pending request)
+POST {{verifUrl}}
+Content-Type: application/json
+
+{
+  "type": "business",
+  "businessName": "Campus Cuts Ltd",
+  "documents": [
+    {
+      "documentType": "permit",
+      "fileUrl": "https://res.cloudinary.com/demo/image/upload/permit.pdf"
+    }
+  ]
+}
+
+### B3. Missing documents -> 400
+POST {{verifUrl}}
+Content-Type: application/json
+
+{
+  "type": "business",
+  "businessName": "Campus Cuts Ltd",
+  "documents": []
+}
+
+### B4. Invalid document URL -> 400
+POST {{verifUrl}}
+Content-Type: application/json
+
+{
+  "type": "student",
+  "documents": [
+    {
+      "documentType": "student_id",
+      "fileUrl": "not-a-url"
+    }
+  ]
+}
+
+### B5. Invalid verification type -> 400
+POST {{verifUrl}}
+Content-Type: application/json
+
+{
+  "type": "alien",
+  "documents": [
+    {
+      "documentType": "space_license",
+      "fileUrl": "https://res.cloudinary.com/demo/image/upload/space.pdf"
+    }
+  ]
+}
+
+### B6. Extra field -> 400 (strict validation)
+POST {{verifUrl}}
+Content-Type: application/json
+
+{
+  "type": "business",
+  "businessName": "Hack Co",
+  "documents": [
+    {
+      "documentType": "permit",
+      "fileUrl": "https://res.cloudinary.com/demo/image/upload/permit.pdf"
+    }
+  ],
+  "status": "approved"
+}
+
+
+###############################################################
+# C. USER — VIEW MY HISTORY & STATUS
+###############################################################
+
+### C1. My verification history
+GET {{verifUrl}}/my?page=1&limit=10
+Accept: application/json
+
+### C2. Filter by status (e.g., pending only)
+GET {{verifUrl}}/my?status=pending
+Accept: application/json
+
+### C3. Filter by type (e.g., business only)
+GET {{verifUrl}}/my?type=business
+Accept: application/json
+
+### C4. Invalid status -> 400
+GET {{verifUrl}}/my?status=banana
+Accept: application/json
+
+### C5. Check my current status (still pending -> isVerified: false)
+GET {{verifUrl}}/status
+Accept: application/json
+
+
+###############################################################
+# D. LOGIN AS ADMIN
+###############################################################
+
+### LOGIN ADMIN (replaces the user session)
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "identifier": "{{adminIdentifier}}",
+  "password": "{{adminPassword}}"
+}
+
+### Confirm admin session
+GET {{authUrl}}/me
+Accept: application/json
+
+
+###############################################################
+# E. ADMIN — VIEW THE QUEUE
+###############################################################
+
+### E1. All verifications (no filter)
+GET {{verifUrl}}/admin/all?page=1&limit=10
+Accept: application/json
+
+### E2. Filter by pending status
+GET {{verifUrl}}/admin/all?status=pending
+Accept: application/json
+
+### E3. Filter by business type
+GET {{verifUrl}}/admin/all?type=business
+Accept: application/json
+
+### E4. Pending queue (oldest first)
+GET {{verifUrl}}/admin/pending?page=1&limit=10
+Accept: application/json
+
+### E5. Single verification details
+GET {{verifUrl}}/admin/{{verificationId}}
+Accept: application/json
+
+### E6. Verification does not exist -> 404
+GET {{verifUrl}}/admin/{{missingId}}
+Accept: application/json
+
+### E7. Invalid ID -> 400
+GET {{verifUrl}}/admin/not-a-uuid
+Accept: application/json
+
+
+###############################################################
+# F. ADMIN — APPROVE / REJECT
+###############################################################
+
+### F1. Approve -> 200
+# The owner's Service Providers are now isVerified = true
+PATCH {{verifUrl}}/admin/{{verificationId}}/review
+Content-Type: application/json
+
+{
+  "status": "approved"
+}
+
+### F2. Try to approve again -> 400 (already approved)
+PATCH {{verifUrl}}/admin/{{verificationId}}/review
+Content-Type: application/json
+
+{
+  "status": "approved"
+}
+
+### F3. Reject without a reason -> 400
+PATCH {{verifUrl}}/admin/{{verificationId}}/review
+Content-Type: application/json
+
+{
+  "status": "rejected"
+}
+
+### F4. Reject WITH a reason -> 200
+# (Only works if the request is still pending — since F1 approved it,
+#  this will fail with 400 unless you create a fresh pending request first)
+PATCH {{verifUrl}}/admin/{{verificationId}}/review
+Content-Type: application/json
+
+{
+  "status": "rejected",
+  "rejectionReason": "The business permit image is too blurry to read."
+}
+
+### F5. Revoke an approved verification -> 200
+# Removes the isVerified badge from the user's Service Providers
+PATCH {{verifUrl}}/admin/{{verificationId}}/revoke
+Content-Type: application/json
+
+{
+  "reason": "Documents have been flagged for review."
+}
+
+### F6. Revoke without a reason -> 400
+PATCH {{verifUrl}}/admin/{{verificationId}}/revoke
+Content-Type: application/json
+
+{
+  "reason": ""
+}
+
+### F7. Expire an approved verification -> 200
+# Removes the isVerified badge from the user's Service Providers
+PATCH {{verifUrl}}/admin/{{verificationId}}/expire
+Content-Type: application/json
+
+{
+  "reason": "Student ID expired."
+}
+
+
+###############################################################
+# G. ADMIN — STATS & COUNTS
+###############################################################
+
+### G1. Pending verification count (for navbar badge)
+GET {{verifUrl}}/admin/pending/count
+Accept: application/json
+
+### G2. Verification dashboard statistics
+GET {{verifUrl}}/admin/stats
+Accept: application/json
+
+### G3. Check if a verification exists
+GET {{verifUrl}}/admin/{{verificationId}}/exists
+Accept: application/json
+
+### G4. Exists check — invalid ID -> 400
+GET {{verifUrl}}/admin/not-a-uuid/exists
+Accept: application/json
+
+
+###############################################################
+# H. AUTH GUARDS (expected 401 / 403)
+###############################################################
+
+### H1. Apply without a session -> 401
+# @no-cookie-jar
+POST {{verifUrl}}
+Content-Type: application/json
+
+{
+  "type": "business",
+  "documents": [
+    {
+      "documentType": "permit",
+      "fileUrl": "https://res.cloudinary.com/demo/image/upload/permit.pdf"
+    }
+  ]
+}
+
+### H2. My history without a session -> 401
+# @no-cookie-jar
+GET {{verifUrl}}/my
+
+### H3. My status without a session -> 401
+# @no-cookie-jar
+GET {{verifUrl}}/status
+
+### H4. Admin queue without a session -> 401 / 403
+# @no-cookie-jar
+GET {{verifUrl}}/admin/all
+
+### H5. Non-admin hitting the admin route -> 403
+# (Log in as the USER first, then run this)
+GET {{verifUrl}}/admin/pending
+Accept: application/json
+
+
+###############################################################
+# I. END-TO-END PROOF: PROVIDER BADGE SYNC
+#
+# 1. Log in as user
+# 2. Create a provider (see services.http) -> isVerified = false
+# 3. Apply for business verification (B1 above)
+# 4. Log in as admin, approve it (F1 above)
+# 5. Get the provider again -> isVerified is now true ✅
+###############################################################
+
+### I1. Log in as user
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "identifier": "{{userIdentifier}}",
+  "password": "{{userPassword}}"
+}
+
+### I2. Check my status after approval (should now be isVerified: true)
+GET {{verifUrl}}/status
+Accept: application/json
+
+### I3. Check the provider — isVerified should be true
+GET {{baseUrl}}/services/providers/mine
+Accept: application/json

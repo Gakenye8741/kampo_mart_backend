@@ -548,3 +548,150 @@ export const sendListingSoldEmail = async (
 
   return sendNotificationEmail(email, subject, firstName, message, html);
 };
+
+/* =========================================================
+   VERIFICATION EMAILS
+   ---------------------------------------------------------
+   PASTE THIS AT THE BOTTOM OF src/middlewares/mailer.ts
+   ========================================================= */
+
+export interface VerificationEmailInfo {
+  type: string;
+  businessName?: string | null;
+  status: "pending" | "approved" | "rejected" | "expired";
+  rejectionReason?: string | null;
+}
+
+/** Bordered panel to show verification details */
+const verificationPanel = (verification: VerificationEmailInfo): string => `
+  <div style="margin:26px 0;padding:21px;border:1px solid #edf0f5;border-radius:13px;">
+    <p style="margin:0 0 6px;font-size:11px;line-height:16px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#71809c;">
+      VERIFICATION TYPE
+    </p>
+    <p style="margin:0 0 10px;font-size:16px;line-height:24px;font-weight:700;color:#26334f;text-transform:capitalize;">
+      ${escapeHtml(verification.type)} ${verification.businessName ? `(${escapeHtml(verification.businessName)})` : ""}
+    </p>
+    <p style="margin:0;font-size:14px;line-height:22px;color:#657089;">
+      Status: <strong style="color:#26334f;text-transform:uppercase;">${verification.status}</strong>
+    </p>
+  </div>`;
+
+/* =========================================================
+   VERIFICATION SUBMITTED (Admin notification or user receipt)
+   ========================================================= */
+
+export const sendVerificationSubmittedEmail = async (
+  email: string,
+  firstName: string | null,
+  verification: VerificationEmailInfo
+): Promise<boolean> => {
+  const name = escapeHtml(firstNameOf(firstName));
+  const subject = `We received your verification request`;
+  const message = `Hi ${firstNameOf(firstName)}, we've received your ${verification.type} verification request. We will review it shortly.`;
+
+  const html = emailLayout(
+    `
+      ${emailHeading("We've got your verification request. 📝", `Hello ${name}, thanks for submitting your details. Our team is currently reviewing your request to keep KampoMarket safe and trusted.`)}
+      ${verificationPanel(verification)}
+      <p style="margin:0;font-size:13px;line-height:22px;color:#657089;">
+        This usually takes less than 24 hours. We'll send you another email as soon as there's an update. You can track the status in your dashboard.
+      </p>
+      ${noticeBox("Why do we verify?", "Verified accounts build trust on campus and unlock special badges on your listings and services.")}
+      ${teamSignoff("Regards")}
+    `,
+    `Your ${verification.type} verification request is being reviewed.`
+  );
+
+  return sendNotificationEmail(email, subject, firstName, message, html);
+};
+
+/* =========================================================
+   VERIFICATION APPROVED
+   ========================================================= */
+
+export const sendVerificationApprovedEmail = async (
+  email: string,
+  firstName: string | null,
+  verification: VerificationEmailInfo
+): Promise<boolean> => {
+  const name = escapeHtml(firstNameOf(firstName));
+  const subject = `You are verified! 🎉`;
+  const message = `Hi ${firstNameOf(firstName)}, your ${verification.type} verification has been approved.`;
+
+  const html = emailLayout(
+    `
+      <div style="margin:0 0 22px;width:54px;height:54px;line-height:54px;text-align:center;border-radius:16px;background-color:#eff8d9;color:#31451b;font-size:27px;font-weight:800;">
+        ✓
+      </div>
+      ${emailHeading("You're officially verified! 🎉", `Hello ${name}, great news. Your identity has been verified, and your trust level has increased.`)}
+      ${verificationPanel(verification)}
+      <p style="margin:0;font-size:13px;line-height:22px;color:#657089;">
+        The verified badge is now active on your profile. If you own any services or listings, customers will now see the blue checkmark next to your name, giving them extra confidence to buy from you.
+      </p>
+      ${noticeBox("Keep it up", "Keep providing great service and maintaining your good standing on the platform.")}
+      ${teamSignoff("Welcome to the trusted circle")}
+    `,
+    `Your ${verification.type} verification has been approved.`
+  );
+
+  return sendNotificationEmail(email, subject, firstName, message, html);
+};
+
+/* =========================================================
+   VERIFICATION REJECTED
+   ========================================================= */
+
+export const sendVerificationRejectedEmail = async (
+  email: string,
+  firstName: string | null,
+  verification: VerificationEmailInfo
+): Promise<boolean> => {
+  const name = escapeHtml(firstNameOf(firstName));
+  const subject = `Update on your verification request`;
+  const message = `Hi ${firstNameOf(firstName)}, your ${verification.type} verification was not approved. Reason: ${verification.rejectionReason || "Not specified"}`;
+
+  const html = emailLayout(
+    `
+      ${emailHeading("We couldn't verify your account.", `Hello ${name}, we reviewed your verification request but unfortunately, we couldn't approve it at this time.`)}
+      ${verificationPanel(verification)}
+      ${verification.rejectionReason ? noticeBox("Reason for rejection", escapeHtml(verification.rejectionReason)) : ""}
+      <p style="margin:0;font-size:13px;line-height:22px;color:#657089;">
+        Please review the reason above. You can submit a new request at any time with updated, clearer documents.
+      </p>
+      <div style="margin-top:22px;">
+        ${linkLine("Fix the issue and try again:", "Submit a new request", `${APP_URL}/verifications`)}
+      </div>
+      ${teamSignoff("Regards")}
+    `,
+    `Update on your ${verification.type} verification request.`
+  );
+
+  return sendNotificationEmail(email, subject, firstName, message, html);
+};
+
+/* =========================================================
+   VERIFICATION REVOKED / EXPIRED
+   ========================================================= */
+
+export const sendVerificationRevokedEmail = async (
+  email: string,
+  firstName: string | null,
+  verification: VerificationEmailInfo
+): Promise<boolean> => {
+  const name = escapeHtml(firstNameOf(firstName));
+  const subject = `Your verification has been removed`;
+  const message = `Hi ${firstNameOf(firstName)}, your ${verification.type} verification is no longer active.`;
+
+  const html = emailLayout(
+    `
+      ${emailHeading("Verification removed.", `Hello ${name}, your verification status has changed and your verified badge has been removed from your profile.`)}
+      ${verificationPanel(verification)}
+      ${verification.rejectionReason ? noticeBox("Reason", escapeHtml(verification.rejectionReason)) : ""}
+      ${noticeBox("Think this was a mistake?", `Contact our team at ${escapeHtml(SUPPORT_EMAIL)} if you believe this action was taken in error.`)}
+      ${teamSignoff("Regards")}
+    `,
+    `Your ${verification.type} verification has been removed.`
+  );
+
+  return sendNotificationEmail(email, subject, firstName, message, html);
+};

@@ -312,7 +312,7 @@ Content-Type: application/json
 }
 
 ### Capture the 5 provider ids
-@providerId  = {{createProvider1.response.body.data.provider.id}}
+@providerId  = 7bdb62c9-cfd7-40a4-8a81-c0deb6f31a97
 @providerId2 = {{createProvider2.response.body.data.provider.id}}
 @providerId3 = {{createProvider3.response.body.data.provider.id}}
 @providerId4 = {{createProvider4.response.body.data.provider.id}}
