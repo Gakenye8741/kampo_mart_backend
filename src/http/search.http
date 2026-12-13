@@ -1,18 +1,100 @@
+### =========================================================
+### KAMPOMARKET — GLOBAL SEARCH API TESTS
+### =========================================================
+
 @baseUrl = http://localhost:5000/api
 @searchUrl = {{baseUrl}}/search
 
-### Search everything
-GET {{searchUrl}}?search=makeup&page=1&limit=20
+# Real IDs
+@campusId = c07caa28-2257-4a06-bb4f-ba549a7ba052
+
+### =========================================================
+### 1. SEARCH EVERYTHING (all 10 types)
+### =========================================================
+GET {{searchUrl}}?search=iphone&page=1&limit=20
 Accept: application/json
 
-### Search only services and providers
+### =========================================================
+### 2. SEARCH ONLY SERVICES AND PROVIDERS
+### =========================================================
 GET {{searchUrl}}?search=hair&types=service,provider
 Accept: application/json
 
-### Search with campus + price filter
-GET {{searchUrl}}?search=laundry&campusId=c07caa28-2257-4a06-bb4f-ba549a7ba052&minPriceKes=100&maxPriceKes=1000
+### =========================================================
+### 3. SEARCH WITH CAMPUS + PRICE FILTER
+### =========================================================
+GET {{searchUrl}}?search=laundry&campusId={{campusId}}&minPriceKes=100&maxPriceKes=1000
 Accept: application/json
 
-### Search only verified
+### =========================================================
+### 4. SEARCH ONLY VERIFIED
+### =========================================================
 GET {{searchUrl}}?search=tech&verifiedOnly=true
+Accept: application/json
+
+### =========================================================
+### 5. BEAUTY SEARCH — This is your request! ✨
+### =========================================================
+# Search for "beauty" across services, providers, listings
+GET {{searchUrl}}?search=beauty&page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 6. BEAUTY SEARCH — Only Services & Providers
+### =========================================================
+GET {{searchUrl}}?search=beauty&types=service,provider
+Accept: application/json
+
+### =========================================================
+### 7. BEAUTY SEARCH — Only Verified Providers
+### =========================================================
+GET {{searchUrl}}?search=beauty&types=provider&verifiedOnly=true
+Accept: application/json
+
+### =========================================================
+### 8. BEAUTY SEARCH — On UoN Campus Only
+### =========================================================
+GET {{searchUrl}}?search=makeup&campusId={{campusId}}
+Accept: application/json
+
+### =========================================================
+### 9. SEARCH FOR MAKEUP (specific beauty term)
+### =========================================================
+GET {{searchUrl}}?search=makeup&page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 10. SEARCH FOR SALON
+### =========================================================
+GET {{searchUrl}}?search=salon&page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 11. SEARCH FOR SPA
+### =========================================================
+GET {{searchUrl}}?search=spa&page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 12. SEARCH FOR HAIRCUT
+### =========================================================
+GET {{searchUrl}}?search=haircut&page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 13. SEARCH FOR STYLING
+### =========================================================
+GET {{searchUrl}}?search=styling&page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 14. NEGATIVE TESTS — Empty search
+### =========================================================
+GET {{searchUrl}}?search=&page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 15. NEGATIVE TESTS — Search with 1 character
+### =========================================================
+GET {{searchUrl}}?search=b&page=1&limit=20
 Accept: application/json
