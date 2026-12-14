@@ -4,6 +4,7 @@ import {
   verifications,
   verificationDocuments,
   serviceProviders,
+  businesses,
   users,
   verificationTypeEnum,
   TInsertVerification,
@@ -21,6 +22,7 @@ import {
   count,
   ne,
   inArray,
+  isNull,
   type SQL,
 } from "drizzle-orm";
 
@@ -100,7 +102,7 @@ export type CreateVerificationPayload = Pick<
   Partial<
     Pick<
       TInsertVerification,
-      "businessName" | "idNumber"
+      "businessName" | "idNumber" | "businessId"
     >
   > & {
     documents: VerificationDocumentInput[];
@@ -217,7 +219,8 @@ const findVerificationOrThrow = async (
 
 /**
  * Syncs the isVerified badge on a user's Service Providers.
- * Called when a business/student verification is approved or revoked.
+ * Student verification continues to use this existing provider workflow.
+ * Business verification is synced to one specific businesses row instead.
  */
 const syncProviderVerificationBadge = async (
   userId: string,
@@ -228,6 +231,28 @@ const syncProviderVerificationBadge = async (
     .update(serviceProviders)
     .set({ isVerified })
     .where(eq(serviceProviders.ownerId, userId));
+};
+
+/**
+ * Syncs the verification badge for the exact business attached to a request.
+ * Legacy business verifications without businessId do not update any business.
+ */
+const syncBusinessVerificationBadge = async (
+  businessId: string | null | undefined,
+  isVerified: boolean,
+  executor: any
+) => {
+  if (!businessId) return;
+
+  const [updatedBusiness] = await executor
+    .update(businesses)
+    .set({ isVerified })
+    .where(and(eq(businesses.id, businessId), isNull(businesses.deletedAt)))
+    .returning({ id: businesses.id });
+
+  if (!updatedBusiness) {
+    throw new Error("The business linked to this verification request was not found or has been deleted");
+  }
 };
 
 /* =========================================================
@@ -248,29 +273,62 @@ export const createVerificationService = async (
   userId: string,
   payload: CreateVerificationPayload
 ): Promise<TSelectVerification> => {
-  // 1. Check for existing pending/approved request
+  // Business verification must target one specific business owned by this user.
+  let businessName = payload.businessName ?? null;
+
+  if (payload.type === "business") {
+    if (!payload.businessId) {
+      throw new Error("businessId is required for business verification");
+    }
+
+    const business = await db.query.businesses.findFirst({
+      where: and(
+        eq(businesses.id, payload.businessId),
+        eq(businesses.ownerId, userId),
+        isNull(businesses.deletedAt)
+      ),
+      columns: { id: true, name: true },
+    });
+
+    if (!business) {
+      throw new Error("Business not found or you do not own this business");
+    }
+
+    // Always use the registered business name, not a client-supplied name.
+    businessName = business.name;
+  }
+
+  // Keep the existing user + type duplicate rule for other verification types.
+  // Business requests are scoped to the exact businessId.
+  const duplicateConditions = [
+    eq(verifications.userId, userId),
+    eq(verifications.type, payload.type),
+    inArray(verifications.status, ["pending", "approved"]),
+  ];
+
+  if (payload.type === "business") {
+    duplicateConditions.push(eq(verifications.businessId, payload.businessId!));
+  }
+
   const existing = await db.query.verifications.findFirst({
-    where: and(
-      eq(verifications.userId, userId),
-      eq(verifications.type, payload.type),
-      inArray(verifications.status, ["pending", "approved"])
-    ),
+    where: and(...duplicateConditions),
   });
 
   if (existing) {
     throw new Error(
-      `You already have a ${existing.status} ${payload.type} verification request.`
+      `You already have a ${existing.status} ${payload.type} verification request${payload.type === "business" ? " for this business" : ""}.`
     );
   }
 
-  // 2. Create verification + documents in a transaction
+  // Create verification + documents in one transaction.
   return await db.transaction(async (tx) => {
     const [newVerification] = await tx
       .insert(verifications)
       .values({
         userId,
         type: payload.type,
-        businessName: payload.businessName ?? null,
+        businessId: payload.type === "business" ? payload.businessId! : null,
+        businessName,
         idNumber: payload.idNumber ?? null,
         status: "pending",
       })
@@ -446,8 +504,8 @@ export const getPendingVerificationsService = async (
  * Admin approves or rejects a pending verification request.
  *
  * Side effects:
- * - Approving a "business" or "student" request sets isVerified = true
- *   on all Service Providers owned by the user.
+ * - Business approval verifies only the business linked by businessId.
+ * - Student approval keeps the existing Service Provider badge workflow.
  * - Rejecting a request requires a reason.
  */
 export const reviewVerificationService = async (
@@ -483,12 +541,12 @@ export const reviewVerificationService = async (
       throw new Error("Failed to update verification status");
     }
 
-    // 2. If APPROVED and type is business/student, verify their providers
-    if (
-      payload.status === "approved" &&
-      (verification.type === "business" ||
-        verification.type === "student")
-    ) {
+    // 2. Apply the badge only after approval.
+    if (payload.status === "approved" && verification.type === "business") {
+      await syncBusinessVerificationBadge(verification.businessId, true, tx);
+    }
+
+    if (payload.status === "approved" && verification.type === "student") {
       await syncProviderVerificationBadge(verification.userId, true, tx);
     }
 
@@ -504,7 +562,8 @@ export const reviewVerificationService = async (
  * Admin revokes a previously approved verification.
  *
  * Side effects:
- * - Removes the isVerified badge from all of the user's Service Providers.
+ * - Business: removes the badge from the exact linked business.
+ * - Student: removes the badge from the user's Service Providers.
  */
 export const revokeVerificationService = async (
   id: string,
@@ -533,11 +592,11 @@ export const revokeVerificationService = async (
       throw new Error("Failed to revoke verification");
     }
 
-    // Remove the badge from their providers
-    if (
-      verification.type === "business" ||
-      verification.type === "student"
-    ) {
+    if (verification.type === "business") {
+      await syncBusinessVerificationBadge(verification.businessId, false, tx);
+    }
+
+    if (verification.type === "student") {
       await syncProviderVerificationBadge(verification.userId, false, tx);
     }
 
@@ -553,7 +612,8 @@ export const revokeVerificationService = async (
  * Marks an approved verification as expired (e.g. student ID expired).
  *
  * Side effects:
- * - Removes the isVerified badge from the user's Service Providers.
+ * - Business: removes the badge from the exact linked business.
+ * - Student: removes the badge from the user's Service Providers.
  */
 export const expireVerificationService = async (
   id: string,
@@ -579,10 +639,11 @@ export const expireVerificationService = async (
       throw new Error("Failed to expire verification");
     }
 
-    if (
-      verification.type === "business" ||
-      verification.type === "student"
-    ) {
+    if (verification.type === "business") {
+      await syncBusinessVerificationBadge(verification.businessId, false, tx);
+    }
+
+    if (verification.type === "student") {
       await syncProviderVerificationBadge(verification.userId, false, tx);
     }
 

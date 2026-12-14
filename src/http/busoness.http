@@ -1,0 +1,1395 @@
+### =========================================================
+### KAMPOMARKET — BUSINESS API
+### =========================================================
+### AUTH: session cookies are used (NOT Bearer tokens).
+###
+### - Sign in first via the auth endpoint; the API sets
+###   an httpOnly cookie on the response.
+### - Most HTTP clients (REST Client, Insomnia, Postman,
+###   Thunder Client) automatically store and resend cookies
+###   per host, so you usually do NOT need to add a header.
+###
+### - If you are testing from a stateless tool (curl, raw fetch),
+###   copy the cookie value from the login response and add:
+###       Cookie: <name>=<value>
+###   to any request that requires auth.
+###
+### - Every request below that requires auth is annotated
+###   with "[COOKIE: session]" in its header comment.
+###
+### NOTE: payment callback uses a URL secret, not a cookie.
+### =========================================================
+
+@baseUrl = http://localhost:5000/api/businesses
+@authUrl = http://localhost:5000/api/auth
+
+# =========================================================
+# REAL IDs from your DB — update if you re-seed
+# =========================================================
+# Business category: "Retail Shops" (type=business, active, approved)
+@categoryId = 8d05d733-9b83-45d4-b7af-8e7469c4d388
+# Alternate business category: "Food & Beverage Shops"
+@altCategoryId = 87af16e3-8782-4d89-a888-c5024decba37
+# Active campus id (already valid in your env)
+@campusId = c07caa28-2257-4a06-bb4f-ba549a7ba052
+
+# IDs you'll fill after running the create requests below
+@businessId = 06b8fd71-f6b4-41ed-a05e-167fcac3663a
+# SECOND, DIFFERENT business — used for bulk-approve & transfer tests
+@otherBusinessId = 5b2a9c31-7d84-4f96-b2e7-9c1e3f5a8d04
+@productId = 547ac746-1807-4195-8a20-95ea886b6b34
+@imageId = 9573e221-33d2-4483-bf2f-df77c643356a
+@campaignId = a3ff1dad-a96d-4927-bc36-cfc0f42b906f
+@suggestionId = d18d9157-8888-4c8e-a1d4-5e9c7b3a2f11
+@paymentId = 185dcb86-88b1-41b4-9930-f7d948347cee
+@userId = f3afb379-aaaa-4c8e-a1d4-5e9c7b3a2f11
+@providerRef = MPESA-REF-123456
+@callbackSecret = change-me-payment-callback-secret
+
+@businessSlug = kampo-shop-te6fz
+@productSlug = iphone-13
+@categorySlug = retail-shops
+
+### =========================================================
+### 0. AUTHENTICATION (do this first)
+### =========================================================
+### Sign in as an admin or business user. The response sets
+### an httpOnly session cookie that every authenticated
+### request below will automatically use.
+### =========================================================
+
+### 0a. Sign in as ADMIN  [sets cookie]
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "admin@kampomarket.com",
+  "password": "Gakenye123#"
+}
+
+### 0b. Sign in as BUSINESS USER  [sets cookie]
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "identifier": "programminggakenye@gmail.com",
+  "password": "Gakenye123#"
+}
+
+### 0c. Verify current session  [COOKIE: session]
+GET {{authUrl}}/me
+Accept: application/json
+
+### 0d. Sign out  [clears cookie]
+POST {{authUrl}}/logout
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 1. PUBLIC — BUSINESSES (no cookie)
+### =========================================================
+
+### 1a. Search businesses
+GET {{baseUrl}}?search=shop&page=1&limit=10
+Accept: application/json
+
+### 1b. Get public business by slug
+GET {{baseUrl}}/slug/{{businessSlug}}
+Accept: application/json
+
+### 1c. Count businesses by category
+GET {{baseUrl}}/stats/categories
+Accept: application/json
+
+### 1d. Count businesses by campus
+GET {{baseUrl}}/stats/campuses
+Accept: application/json
+
+### 1e. Get similar businesses
+GET {{baseUrl}}/{{businessId}}/similar
+Accept: application/json
+
+### 1f. Get business contacts
+GET {{baseUrl}}/{{businessId}}/contacts
+Accept: application/json
+
+### 1g. Get WhatsApp link
+GET {{baseUrl}}/{{businessId}}/whatsapp
+Accept: application/json
+
+### 1h. Record a business view
+POST {{baseUrl}}/{{businessId}}/view
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 2. PUBLIC — CATEGORIES (no cookie)
+### =========================================================
+
+### 2a. List categories  ← should now return BOTH business categories
+GET {{baseUrl}}/categories
+Accept: application/json
+
+### 2b. Get category tree
+GET {{baseUrl}}/categories/tree
+Accept: application/json
+
+### 2c. Get category by slug
+GET {{baseUrl}}/categories/slug/{{categorySlug}}
+Accept: application/json
+
+### =========================================================
+### 3. PUBLIC — PRODUCTS (no cookie)
+### =========================================================
+
+### 3a. Search products
+GET {{baseUrl}}/products?search=phone&page=1&limit=10
+Accept: application/json
+
+### 3b. Get product by slug
+GET {{baseUrl}}/products/slug/{{businessSlug}}/{{productSlug}}
+Accept: application/json
+
+### 3c. Get product by id
+GET {{baseUrl}}/products/{{productId}}
+Accept: application/json
+
+### 3d. Get related products
+GET {{baseUrl}}/products/{{productId}}/related
+Accept: application/json
+
+### 3e. Record a product view
+POST {{baseUrl}}/products/{{productId}}/view
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 4. PUBLIC — ADS & TRACKING (no cookie — rate-limit these)
+### =========================================================
+
+### 4a. Get active placements
+GET {{baseUrl}}/placements?placement=home_banner&campusId={{campusId}}
+Accept: application/json
+
+### 4b. Record impressions (bulk)
+POST {{baseUrl}}/placements/impressions
+Content-Type: application/json
+
+{
+  "campaignIds": ["{{campaignId}}"]
+}
+
+### 4c. Record a campaign click
+POST {{baseUrl}}/campaigns/{{campaignId}}/click
+Content-Type: application/json
+
+{}
+
+### 4d. Record a campaign call
+POST {{baseUrl}}/campaigns/{{campaignId}}/call
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 5. PAYMENT CALLBACK (protected by URL secret — no cookie)
+### =========================================================
+
+### 5a. Payment provider callback
+POST {{baseUrl}}/payments/callback/{{callbackSecret}}
+Content-Type: application/json
+
+{
+  "providerRef": "{{providerRef}}",
+  "paidAmountKes": 1500
+}
+
+### =========================================================
+### 6. AUTHENTICATED — MY BUSINESSES  [COOKIE: session]
+### =========================================================
+
+### 6a. Create a business (campus scope)  ← should return 201 now
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Kampo Shop",
+  "description": "A test business for the KampoMarket API.",
+  "phone": "+254700000000",
+  "whatsapp": "+254700000000",
+  "email": "kampo@example.com",
+  "categoryId": "{{categoryId}}",
+  "scope": "campus",
+  "primaryCampusId": "{{campusId}}"
+}
+
+### D1. What are the ACTIVE, APPROVED, BUSINESS categories?
+GET {{baseUrl}}/categories
+Accept: application/json
+
+### 6a-2. Create a SECOND business (countrywide scope)
+### This is the "other business" — its returned id is for @otherBusinessId
+@businesscontrywide= 50f39869-a412-4b3f-a223-2bad1557993f
+
+
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Kampo Nationwide",
+  "description": "A countrywide test business.",
+  "phone": "+254700000000",
+  "whatsapp": "+254700000000",
+  "email": "nationwide@example.com",
+  "categoryId": "{{categoryId}}",
+  "scope": "countrywide"
+}
+
+### 6a-3. Create a THIRD business in the other business category
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "name": "Kampo Bites",
+  "description": "A food business using the alternate business category.",
+  "phone": "+254700000000",
+  "whatsapp": "+254700000000",
+  "email": "bites@example.com",
+  "categoryId": "{{altCategoryId}}",
+  "scope": "campus",
+  "primaryCampusId": "{{campusId}}"
+}
+
+### 6b. List my businesses
+GET {{baseUrl}}/mine
+Accept: application/json
+
+### 6c. List my deleted businesses
+GET {{baseUrl}}/mine/deleted
+Accept: application/json
+
+### 6d. Get one of my businesses
+GET {{baseUrl}}/mine/{{businessId}}
+Accept: application/json
+
+### 6e. Get profile completeness
+GET {{baseUrl}}/{{businessId}}/completeness
+Accept: application/json
+
+### 6f. Update a business
+PATCH {{baseUrl}}/{{businessId}}
+Content-Type: application/json
+
+{
+  "name": "Kampo Shop Updated",
+  "description": "Updated description."
+}
+
+### 6g. Update contacts
+PATCH {{baseUrl}}/{{businessId}}/contacts
+Content-Type: application/json
+
+{
+  "phone": "+254711111111",
+  "whatsapp": "+254711111111",
+  "email": "updated@example.com"
+}
+
+### 6h. Change business category
+PATCH {{baseUrl}}/{{businessId}}/category
+Content-Type: application/json
+
+{
+  "categoryId": "{{altCategoryId}}"
+}
+
+### 6i. Make business countrywide
+POST {{baseUrl}}/{{businessId}}/countrywide
+Content-Type: application/json
+
+{}
+
+### 6j. Move business to a campus
+POST {{baseUrl}}/{{businessId}}/campus
+Content-Type: application/json
+
+{
+  "campusId": "{{campusId}}"
+}
+
+### 6k. Restore a deleted business
+POST {{baseUrl}}/{{businessId}}/restore
+Content-Type: application/json
+
+{}
+
+### 6l. Resubmit a business for review
+POST {{baseUrl}}/{{businessId}}/resubmit
+Content-Type: application/json
+
+{}
+
+### 6m. Delete a business (soft delete)
+DELETE {{baseUrl}}/{{businessId}}
+Accept: application/json
+
+### =========================================================
+### 7. AUTHENTICATED — CATEGORY SUGGESTIONS  [COOKIE: session]
+### =========================================================
+
+### 7a. Suggest a category
+POST {{baseUrl}}/categories/suggestions
+Content-Type: application/json
+
+{
+  "name": "Solar Panels",
+  "note": "We sell solar panels and inverters and need a dedicated category."
+}
+
+### 7b. List my suggestions
+GET {{baseUrl}}/categories/suggestions/mine
+Accept: application/json
+
+### =========================================================
+### 8. AUTHENTICATED — PRODUCTS (OWNER)  [COOKIE: session]
+### =========================================================
+
+### 8a. Create a product
+POST {{baseUrl}}/mine/{{businessId}}/products
+Content-Type: application/json
+
+{
+  "title": "iPhone 13",
+  "priceKes": 85000,
+  "stock": 10,
+  "description": "Brand new iPhone 13."
+}
+
+### 8b. Bulk create products
+POST {{baseUrl}}/mine/{{businessId}}/products/bulk
+Content-Type: application/json
+
+{
+  "products": [
+    { "title": "iPhone 14", "priceKes": 95000, "stock": 5 },
+    { "title": "iPhone 15", "priceKes": 105000, "stock": 3 }
+  ]
+}
+
+### 8c. List my products
+GET {{baseUrl}}/mine/{{businessId}}/products?page=1&limit=10
+Accept: application/json
+
+### 8d. List low-stock products
+GET {{baseUrl}}/mine/{{businessId}}/products/low-stock?threshold=5
+Accept: application/json
+
+### 8e. Product stats
+GET {{baseUrl}}/mine/{{businessId}}/products/stats
+Accept: application/json
+
+### 8f. Bulk set products active/inactive
+PATCH {{baseUrl}}/mine/{{businessId}}/products/active
+Content-Type: application/json
+
+{
+  "ids": ["{{productId}}"],
+  "isActive": false
+}
+
+### 8g. Bulk update prices
+PATCH {{baseUrl}}/mine/{{businessId}}/products/prices
+Content-Type: application/json
+
+{
+  "prices": [
+    { "id": "{{productId}}", "priceKes": 99000 }
+  ]
+}
+
+### 8h. Get my product (manage view)
+GET {{baseUrl}}/products/{{productId}}/manage
+Accept: application/json
+
+### 8i. Update product
+PATCH {{baseUrl}}/products/{{productId}}
+Content-Type: application/json
+
+{
+  "title": "iPhone 13 Pro",
+  "description": "Updated description."
+}
+
+### 8j. Update product price
+PATCH {{baseUrl}}/products/{{productId}}/price
+Content-Type: application/json
+
+{
+  "priceKes": 88000
+}
+
+### 8k. Set product stock
+PATCH {{baseUrl}}/products/{{productId}}/stock
+Content-Type: application/json
+
+{
+  "stock": 20
+}
+
+### 8l. Adjust product stock (delta)
+POST {{baseUrl}}/products/{{productId}}/stock/adjust
+Content-Type: application/json
+
+{
+  "delta": -3
+}
+
+### 8m. Activate product
+POST {{baseUrl}}/products/{{productId}}/activate
+Content-Type: application/json
+
+{}
+
+### 8n. Deactivate product
+POST {{baseUrl}}/products/{{productId}}/deactivate
+Content-Type: application/json
+
+{}
+
+### 8o. Restore product
+POST {{baseUrl}}/products/{{productId}}/restore
+Content-Type: application/json
+
+{}
+
+### 8p. Duplicate product
+POST {{baseUrl}}/products/{{productId}}/duplicate
+Content-Type: application/json
+
+{}
+
+### 8q. Delete product
+DELETE {{baseUrl}}/products/{{productId}}
+Accept: application/json
+
+### =========================================================
+### 9. AUTHENTICATED — PRODUCT IMAGES  [COOKIE: session]
+### =========================================================
+
+### 9a. Get product images
+GET {{baseUrl}}/products/{{productId}}/images
+Accept: application/json
+
+### 9b. Add product images (real iPhone photos)
+POST {{baseUrl}}/products/{{productId}}/images
+Content-Type: application/json
+
+{
+  "urls": [
+    "https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=800&q=80",
+    "https://images.unsplash.com/photo-1591337676887-a217a6970a8a?auto=format&fit=crop&w=800&q=80",
+    "https://images.unsplash.com/photo-1580910051074-3eb694886505?auto=format&fit=crop&w=800&q=80",
+    "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=800&q=80",
+    "https://images.unsplash.com/photo-1603891128711-11b4b03bb138?auto=format&fit=crop&w=800&q=80"
+  ]
+}
+
+### 9c. Reorder images
+PUT {{baseUrl}}/products/{{productId}}/images/order
+Content-Type: application/json
+
+{
+  "orderedIds": ["{{imageId}}"]
+}
+
+### 9d. Delete all product images
+DELETE {{baseUrl}}/products/{{productId}}/images
+Accept: application/json
+
+### 9e. Update a product image
+PATCH {{baseUrl}}/images/{{imageId}}
+Content-Type: application/json
+
+{
+  "url": "https://example.com/new.jpg"
+}
+
+### 9f. Set cover image
+POST {{baseUrl}}/images/{{imageId}}/cover
+Content-Type: application/json
+
+{}
+
+### 9g. Delete a single product image
+DELETE {{baseUrl}}/images/{{imageId}}
+Accept: application/json
+
+### =========================================================
+### 10. AUTHENTICATED — CAMPAIGNS  [COOKIE: session]
+### =========================================================
+### NOTE: there are TWO target scopes:
+###   - "campus_specific":  requires campusIds (array)
+###   - "nationwide":       ignores campusIds (must be empty / omitted)
+### And TWO different body shapes depending on endpoint:
+###   - /campaigns/quote      → campusCount  (number)
+###   - /mine/:id/campaigns   → campusIds    (array)
+### =========================================================
+
+### =========================================================
+### 10a. Quote campaign price — CAMPUS
+### NOTE: uses campusCount (NUMBER), NOT campusIds
+### =========================================================
+
+POST {{baseUrl}}/campaigns/quote
+Content-Type: application/json
+
+{
+  "placement": "home_banner",
+  "startsAt": "2026-12-01T00:00:00.000Z",
+  "endsAt": "2026-12-02T00:00:00.000Z",
+  "targetScope": "campus_specific",
+  "campusCount": 1
+}
+
+### =========================================================
+### 10a-2. Quote campaign price — NATIONWIDE
+### NOTE: nationwide ignores campusCount (service multiplies by 8)
+### =========================================================
+
+POST {{baseUrl}}/campaigns/quote
+Content-Type: application/json
+
+{
+  "placement": "home_banner",
+  "startsAt": "2026-12-01T00:00:00.000Z",
+  "endsAt": "2026-12-02T00:00:00.000Z",
+  "targetScope": "nationwide"
+}
+
+### =========================================================
+### 10b. Create a CAMPUS campaign
+### NOTE: uses campusIds (ARRAY), NOT campusCount
+### =========================================================
+
+POST {{baseUrl}}/mine/{{businessId}}/campaigns
+Content-Type: application/json
+
+{
+  "name": "New Year Sale — Campus",
+  "description": "Campus-targeted promo",
+  "placement": "home_banner",
+  "startsAt": "2026-12-01T00:00:00.000Z",
+  "endsAt": "2026-12-15T00:00:00.000Z",
+  "targetScope": "campus_specific",
+  "campusIds": ["{{campusId}}"]
+}
+
+### =========================================================
+### 10b-2. Create a NATIONWIDE campaign
+### NOTE: no campusIds. The service multiplies the daily rate by 8.
+### Copy the returned campaign.id into @campaignId or
+### @nationalCampaignId to drive the rest of the tests.
+### =========================================================
+
+POST {{baseUrl}}/mine/{{businessId}}/campaigns
+Content-Type: application/json
+
+{
+  "name": "New Year Sale — Nationwide",
+  "description": "Nationwide promo (covers all campuses)",
+  "placement": "home_banner",
+  "startsAt": "2026-12-01T00:00:00.000Z",
+  "endsAt": "2026-12-15T00:00:00.000Z",
+  "targetScope": "nationwide"
+}
+
+### =========================================================
+### 10c. List my campaigns
+### =========================================================
+
+GET {{baseUrl}}/mine/{{businessId}}/campaigns?page=1&limit=10
+Accept: application/json
+
+### =========================================================
+### 10c-2. List my campaigns — filter by status
+### =========================================================
+
+GET {{baseUrl}}/mine/{{businessId}}/campaigns?status=draft&page=1&limit=10
+Accept: application/json
+
+### =========================================================
+### 10d. Campaigns ending soon
+### =========================================================
+
+GET {{baseUrl}}/mine/{{businessId}}/campaigns/ending-soon?days=7
+Accept: application/json
+
+### =========================================================
+### 10e. Get a campaign
+### =========================================================
+
+GET {{baseUrl}}/campaigns/{{campaignId}}
+Accept: application/json
+
+### =========================================================
+### 10e-2. Get the NATIONWIDE campaign (if you saved its id)
+### =========================================================
+
+@nationalCampaignId = e044acea-d380-4369-8d6a-d8c1b2100fcf
+
+GET {{baseUrl}}/campaigns/{{nationalCampaignId}}
+Accept: application/json
+
+### =========================================================
+### 10f. Update a campaign (only while status = draft)
+### =========================================================
+
+PATCH {{baseUrl}}/campaigns/{{campaignId}}
+Content-Type: application/json
+
+{
+  "name": "New Year Sale — Updated"
+}
+
+### =========================================================
+### 10f-2. Update the NATIONWIDE campaign's name
+### =========================================================
+
+PATCH {{baseUrl}}/campaigns/{{nationalCampaignId}}
+Content-Type: application/json
+
+{
+  "name": "New Year Sale — Nationwide (Updated)"
+}
+
+### =========================================================
+### 10g. Delete a draft campaign
+### =========================================================
+
+DELETE {{baseUrl}}/campaigns/{{campaignId}}
+Accept: application/json
+
+### =========================================================
+### 10h. Reschedule campaign (draft only)
+### =========================================================
+
+PATCH {{baseUrl}}/campaigns/{{campaignId}}/schedule
+Content-Type: application/json
+
+{
+  "startsAt": "2026-12-02T00:00:00.000Z",
+  "endsAt": "2026-12-16T00:00:00.000Z"
+}
+
+### =========================================================
+### 10h-2. Reschedule NATIONWIDE campaign (draft only)
+### =========================================================
+
+PATCH {{baseUrl}}/campaigns/{{nationalCampaignId}}/schedule
+Content-Type: application/json
+
+{
+  "startsAt": "2026-12-02T00:00:00.000Z",
+  "endsAt": "2026-12-16T00:00:00.000Z"
+}
+
+### =========================================================
+### 10i. Change placement (draft only)
+### =========================================================
+
+PATCH {{baseUrl}}/campaigns/{{campaignId}}/placement
+Content-Type: application/json
+
+{
+  "placement": "product_spotlight"
+}
+
+### =========================================================
+### 10i-2. Change NATIONWIDE campaign placement
+### =========================================================
+
+PATCH {{baseUrl}}/campaigns/{{nationalCampaignId}}/placement
+Content-Type: application/json
+
+{
+  "placement": "category_top"
+}
+
+### =========================================================
+### 10j. Change scope — campus_specific → nationwide
+### NOTE: when switching to nationwide, campusIds MUST be []
+### (the service rejects a non-empty list for nationwide)
+### =========================================================
+
+PATCH {{baseUrl}}/campaigns/{{campaignId}}/scope
+Content-Type: application/json
+
+{
+  "targetScope": "nationwide",
+  "campusIds": []
+}
+
+### =========================================================
+### 10j-2. Change scope — nationwide → campus_specific
+### NOTE: you MUST send a non-empty campusIds list,
+### otherwise the campaign ends up at amountKes = 0
+### (which is what makes 10s fail with
+### "Select campuses before submitting").
+### =========================================================
+
+PATCH {{baseUrl}}/campaigns/{{nationalCampaignId}}/scope
+Content-Type: application/json
+
+{
+  "targetScope": "campus_specific",
+  "campusIds": ["{{campusId}}"]
+}
+
+### =========================================================
+### 10k. Get campaign campuses
+### =========================================================
+
+GET {{baseUrl}}/campaigns/{{campaignId}}/campuses
+Accept: application/json
+
+### =========================================================
+### 10k-2. Get NATIONWIDE campaign campuses (should be empty)
+### =========================================================
+
+GET {{baseUrl}}/campaigns/{{nationalCampaignId}}/campuses
+Accept: application/json
+
+### =========================================================
+### 10l. Set campaign campuses (replaces the list)
+### NOTE: only valid for campus_specific campaigns
+### =========================================================
+
+PUT {{baseUrl}}/campaigns/{{campaignId}}/campuses
+Content-Type: application/json
+
+{
+  "campusIds": ["{{campusId}}"]
+}
+
+### =========================================================
+### 10m. Add campus to campaign
+### =========================================================
+
+POST {{baseUrl}}/campaigns/{{campaignId}}/campuses/{{campusId}}
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 10n. Remove campus from campaign
+### =========================================================
+
+DELETE {{baseUrl}}/campaigns/{{campaignId}}/campuses/{{campusId}}
+Accept: application/json
+
+### =========================================================
+### 10o. Get campaign products
+### =========================================================
+
+GET {{baseUrl}}/campaigns/{{campaignId}}/products
+Accept: application/json
+
+### =========================================================
+### 10o-2. Get NATIONWIDE campaign products
+### =========================================================
+
+GET {{baseUrl}}/campaigns/{{nationalCampaignId}}/products
+Accept: application/json
+
+### =========================================================
+### 10p. Set campaign products
+### =========================================================
+
+PUT {{baseUrl}}/campaigns/{{campaignId}}/products
+Content-Type: application/json
+
+{
+  "productIds": ["{{productId}}"]
+}
+
+### =========================================================
+### 10p-2. Set NATIONWIDE campaign products
+### =========================================================
+
+PUT {{baseUrl}}/campaigns/{{nationalCampaignId}}/products
+Content-Type: application/json
+
+{
+  "productIds": ["{{productId}}"]
+}
+
+### =========================================================
+### 10q. Add product to campaign
+### =========================================================
+
+POST {{baseUrl}}/campaigns/{{campaignId}}/products/{{productId}}
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 10r. Remove product from campaign
+### =========================================================
+
+DELETE {{baseUrl}}/campaigns/{{campaignId}}/products/{{productId}}
+Accept: application/json
+
+### =========================================================
+### 10s. Submit CAMPUS campaign for payment
+### PRECONDITIONS the service checks:
+###   - the business must be status=active (admin-approved)
+###   - amountKes MUST be > 0
+###   - endsAt must be in the future
+### If you get "Select campuses before submitting",
+### set / add a campus via 10l or 10m first.
+### =========================================================
+
+POST {{baseUrl}}/campaigns/{{campaignId}}/submit
+Content-Type: application/json
+
+{
+    "campusId":"{{campusId}}"
+}
+
+### 10m. Add campus to campaign (draft only)
+POST {{baseUrl}}/campaigns/{{campaignId}}/campuses/{{campusId}}
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 10s-2. Submit NATIONWIDE campaign for payment
+### NATIONWIDE skips the "amountKes > 0 from campuses" check
+### because nationwide always has amountKes = days × rate × 8.
+### =========================================================
+
+POST {{baseUrl}}/campaigns/{{nationalCampaignId}}/submit
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 10t. Revert campaign to draft
+### =========================================================
+
+POST {{baseUrl}}/campaigns/{{campaignId}}/revert
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 10t-2. Revert NATIONWIDE campaign to draft
+### =========================================================
+
+POST {{baseUrl}}/campaigns/{{nationalCampaignId}}/revert
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 10u. Pause campaign (only active)
+### =========================================================
+
+POST {{baseUrl}}/campaigns/{{campaignId}}/pause
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 10u-2. Pause NATIONWIDE campaign
+### =========================================================
+
+POST {{baseUrl}}/campaigns/{{nationalCampaignId}}/pause
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 10v. Resume campaign (paused → active)
+### =========================================================
+
+POST {{baseUrl}}/campaigns/{{campaignId}}/resume
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 10v-2. Resume NATIONWIDE campaign
+### =========================================================
+
+POST {{baseUrl}}/campaigns/{{nationalCampaignId}}/resume
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 10w. Cancel campaign
+### =========================================================
+
+POST {{baseUrl}}/campaigns/{{campaignId}}/cancel
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 10w-2. Cancel NATIONWIDE campaign
+### =========================================================
+
+POST {{baseUrl}}/campaigns/{{nationalCampaignId}}/cancel
+Content-Type: application/json
+
+{}
+
+### =========================================================
+### 10x. Duplicate campaign
+### =========================================================
+
+POST {{baseUrl}}/campaigns/{{campaignId}}/duplicate
+Content-Type: application/json
+
+{
+  "startsAt": "2026-12-01T00:00:00.000Z",
+  "endsAt": "2026-12-15T00:00:00.000Z"
+}
+
+### =========================================================
+### 10x-2. Duplicate NATIONWIDE campaign
+### =========================================================
+
+POST {{baseUrl}}/campaigns/{{nationalCampaignId}}/duplicate
+Content-Type: application/json
+
+{
+  "startsAt": "2026-12-01T00:00:00.000Z",
+  "endsAt": "2026-12-15T00:00:00.000Z"
+}
+
+### =========================================================
+### 11. AUTHENTICATED — PAYMENTS  [COOKIE: session]
+### =========================================================
+
+### 11a. Initiate a campaign payment
+POST {{baseUrl}}/campaigns/{{campaignId}}/payments
+Content-Type: application/json
+
+{
+  "method": "mpesa",
+  "phone": "+254700000000"
+}
+
+### 11b. List campaign payments
+GET {{baseUrl}}/campaigns/{{campaignId}}/payments
+Accept: application/json
+
+### 11c. List business payments
+GET {{baseUrl}}/mine/{{businessId}}/payments
+Accept: application/json
+
+### =========================================================
+### 12. AUTHENTICATED — ANALYTICS  [COOKIE: session]
+### =========================================================
+
+### 12a. Business dashboard
+GET {{baseUrl}}/mine/{{businessId}}/dashboard
+Accept: application/json
+
+### 12b. Campaign totals
+GET {{baseUrl}}/mine/{{businessId}}/analytics/totals
+Accept: application/json
+
+### 12c. Business spend
+GET {{baseUrl}}/mine/{{businessId}}/analytics/spend
+Accept: application/json
+
+### 12d. Top viewed products
+GET {{baseUrl}}/mine/{{businessId}}/analytics/top-products
+Accept: application/json
+
+### 12e. Campaign performance
+GET {{baseUrl}}/campaigns/{{campaignId}}/performance
+Accept: application/json
+
+### =========================================================
+### 13. ADMIN — BUSINESSES  [COOKIE: session — role=admin]
+### =========================================================
+
+### 13a. Admin list businesses
+GET {{baseUrl}}/admin/businesses?status=pending&page=1&limit=10
+Accept: application/json
+
+### 13b. List pending businesses
+GET {{baseUrl}}/admin/businesses/pending?page=1&limit=10
+Accept: application/json
+
+### 13c. List deleted businesses
+GET {{baseUrl}}/admin/businesses/deleted?page=1&limit=10
+Accept: application/json
+
+### 13d. Business status counts
+GET {{baseUrl}}/admin/businesses/status-counts
+Accept: application/json
+
+### 13e. Bulk approve businesses
+POST {{baseUrl}}/admin/businesses/bulk-approve
+Content-Type: application/json
+
+{
+  "ids": ["{{businessId}}"]
+}
+
+### 13f. Business audit trail
+GET {{baseUrl}}/admin/businesses/{{businessId}}/audit
+Accept: application/json
+
+### 13g. Approve a business
+POST {{baseUrl}}/admin/businesses/{{businessId}}/approve
+Content-Type: application/json
+
+{}
+
+### 13h. Reject a business
+POST {{baseUrl}}/admin/businesses/{{businessId}}/reject
+Content-Type: application/json
+
+{
+  "reason": "Incomplete documentation."
+}
+
+### 13i. Suspend a business
+POST {{baseUrl}}/admin/businesses/{{businessId}}/suspend
+Content-Type: application/json
+
+{
+  "reason": "Policy violation."
+}
+
+### 13j. Reactivate a business
+POST {{baseUrl}}/admin/businesses/{{businessId}}/reactivate
+Content-Type: application/json
+
+{}
+
+### 13k. Remove a business
+POST {{baseUrl}}/admin/businesses/{{businessId}}/remove
+Content-Type: application/json
+
+{
+  "reason": "Fraudulent activity."
+}
+
+### 13l. Verify a business
+POST {{baseUrl}}/admin/businesses/{{businessId}}/verify
+Content-Type: application/json
+
+{}
+
+### 13m. Unverify a business
+POST {{baseUrl}}/admin/businesses/{{businessId}}/unverify
+Content-Type: application/json
+
+{}
+
+### 13n. Transfer business ownership
+POST {{baseUrl}}/admin/businesses/{{businessId}}/transfer
+Content-Type: application/json
+
+{
+  "newOwnerId": "{{userId}}"
+}
+
+### =========================================================
+### 14. ADMIN — CATEGORIES  [COOKIE: session — role=admin]
+### =========================================================
+
+### 14a. List pending category suggestions
+GET {{baseUrl}}/admin/categories/suggestions?page=1&limit=20
+Accept: application/json
+
+### 14b. Approve a category suggestion
+POST {{baseUrl}}/admin/categories/suggestions/{{suggestionId}}/approve
+Content-Type: application/json
+
+{}
+
+### 14c. Reject a category suggestion
+POST {{baseUrl}}/admin/categories/suggestions/{{suggestionId}}/reject
+Content-Type: application/json
+
+{
+  "reason": "Overlaps with an existing category."
+}
+
+### 14d. Create a BUSINESS category
+### NOTE: this endpoint forces `type: "business"` — do NOT
+### send `slug`, `type`, or `isActive` here. Sending them is
+### ignored by the service, but omitting keeps the request clean.
+POST {{baseUrl}}/admin/categories
+Content-Type: application/json
+
+{
+  "name": "Electronics & Gadgets Shops",
+  "iconUrl": "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=600&q=80",
+  "sortOrder": 2
+}
+
+### 14e. Update a category
+PATCH {{baseUrl}}/admin/categories/{{categoryId}}
+Content-Type: application/json
+
+{
+  "name": "Retail Shops & Stores"
+}
+
+### =========================================================
+### 15. ADMIN — CAMPAIGNS, PAYMENTS & ANALYTICS
+### =========================================================
+### "Paystack-free" local flow:
+###   1. 11a  (owner) creates a pending payment
+###   2. 15h  (admin) attaches a fake providerRef
+###   3. 5a   (public webhook) confirms with same ref + amount
+###   4. 15a/15b/15d/15e/15f/15g  → verify state changed
+### Once Paystack is wired up, step 2 disappears — Paystack
+### itself provides the providerRef in its webhook payload.
+### =========================================================
+
+### =========================================================
+### 15a. Admin list campaigns
+### =========================================================
+
+GET {{baseUrl}}/admin/campaigns?status=pending_payment&page=1&limit=10
+Accept: application/json
+
+### 15a-2. Admin list campaigns — active
+GET {{baseUrl}}/admin/campaigns?status=active&page=1&limit=10
+Accept: application/json
+
+### 15a-3. Admin list campaigns — any status (no filter)
+GET {{baseUrl}}/admin/campaigns?page=1&limit=10
+Accept: application/json
+
+### =========================================================
+### 15b. List held payments
+### =========================================================
+
+GET {{baseUrl}}/admin/payments/held
+Accept: application/json
+
+### =========================================================
+### 15c. Refund a payment (admin)
+### NOTE: only payments in "succeeded" or "held" can be refunded.
+### If the payment was already refunded → 409 CONFLICT.
+### =========================================================
+
+POST {{baseUrl}}/admin/payments/{{paymentId}}/refund
+Content-Type: application/json
+
+{
+  "reason": "Customer requested refund."
+}
+
+### =========================================================
+### 15d. Ad revenue (date range)
+### =========================================================
+
+GET {{baseUrl}}/admin/analytics/revenue?from=2025-01-01&to=2025-01-31
+Accept: application/json
+
+### 15d-2. Ad revenue — last 30 days
+GET {{baseUrl}}/admin/analytics/revenue?from=2026-11-14&to=2026-12-14
+Accept: application/json
+
+### =========================================================
+### 15e. Revenue by placement
+### =========================================================
+
+GET {{baseUrl}}/admin/analytics/revenue-by-placement
+Accept: application/json
+
+### =========================================================
+### 15f. Top spending businesses
+### =========================================================
+
+GET {{baseUrl}}/admin/analytics/top-spenders
+Accept: application/json
+
+### =========================================================
+### 15g. Campus campaign reach
+### =========================================================
+
+GET {{baseUrl}}/admin/analytics/campus-reach
+Accept: application/json
+
+### =========================================================
+### 15h. ATTACH A FAKE PROVIDER REF TO A PENDING PAYMENT (admin)
+### =========================================================
+### This is the NEW local-flow helper. It replaces what
+### Paystack's webhook will do for you in production:
+### it stamps a providerRef on the payment row so the
+### callback (5a) can find it.
+###
+### Copy the payment id you got from 11a into @paymentId
+### first. Then set @providerRef to any unique string.
+### =========================================================
+
+POST {{baseUrl}}/admin/payments/{{paymentId}}/attach-ref
+Content-Type: application/json
+
+{
+  "providerRef": "{{providerRef}}"
+}
+
+### =========================================================
+### 15i. CONFIRM THE PAYMENT VIA THE CALLBACK (no cookie)
+### =========================================================
+### Fires confirmCampaignPaymentService:
+###   - if paidAmountKes === payment.amountKes
+###     AND campaign is pending_payment
+###     AND campaign.endsAt > now
+###     → payment.status = "succeeded", campaign.status = "active"
+###   - else → payment.status = "held" (campaign stays
+###     pending_payment; you'll see it in 15b)
+###
+### IMPORTANT: paidAmountKes MUST equal amountKes exactly.
+### For your last campaign that was 21200.
+### =========================================================
+
+POST {{baseUrl}}/payments/callback/{{callbackSecret}}
+Content-Type: application/json
+
+{
+  "providerRef": "{{providerRef}}",
+  "paidAmountKes": 21200
+}
+
+### =========================================================
+### 15j. Verify the state changed
+### =========================================================
+
+### 15j-1. The campaign should now be "active"
+GET {{baseUrl}}/campaigns/{{campaignId}}
+Accept: application/json
+
+### 15j-2. The campaign's payments should show "succeeded"
+GET {{baseUrl}}/campaigns/{{campaignId}}/payments
+Accept: application/json
+
+### 15j-3. The business spend should now reflect the payment
+GET {{baseUrl}}/mine/{{businessId}}/analytics/spend
+Accept: application/json
+
+### =========================================================
+### 15k. OPTIONAL — simulate a provider failure
+### =========================================================
+### Turns a pending/processing payment into "failed".
+### Useful before wiring Paystack so you can test both
+### branches of the callback.
+### =========================================================
+
+POST {{baseUrl}}/admin/payments/mark-failed
+Content-Type: application/json
+
+{
+  "providerRef": "{{providerRef}}"
+}
+
+### =========================================================
+### 15m. ADMIN — UPDATE PAYMENT STATUS
+### Requires: admin session cookie
+### Allowed statuses: succeeded, failed, held
+### =========================================================
+
+PATCH {{baseUrl}}/admin/payments/{{paymentId}}/status
+Content-Type: application/json
+
+{
+  "status": "succeeded",
+  "reason": "Payment manually verified by admin."
+}
+
+
+### ### =========================================================
+=========================================================
+### 15l. OPTIONAL — simulate "wrong amount" → held
+### =========================================================
+### Re-run 11a to create a NEW payment on the same campaign
+### (only one open payment at a time; you may need to mark
+### the previous one failed/refunded first). Then attach a
+### fresh ref via 15h, and fire the callback with a
+### DELIBERATELY wrong amount:
+###
+### POST {{baseUrl}}/payments/callback/{{callbackSecret}}
+### {
+###   "providerRef": "PAYSTACK-REF-TOO-LOW",
+###   "paidAmountKes": 1
+### }
+###
+### The payment becomes "held" and shows in 15b.
+### Refund it via 15c to clear it.
+### ==================================================================================================================
+### 16. VALIDATION TESTS (EXPECTED 400 / 401 / 403 / 404)
+### =========================================================
+
+### 16a. Invalid slug in path  ->  400
+GET {{baseUrl}}/slug/Not A Valid Slug!
+Accept: application/json
+
+### 16b. Invalid UUID in id param  ->  400
+GET {{baseUrl}}/products/not-a-uuid
+Accept: application/json
+
+### 16c. Search with invalid query  ->  400
+GET {{baseUrl}}?page=-1&limit=9999
+Accept: application/json
+
+### 16d. Create business with empty body  ->  400
+### Run after signing in (0b).
+POST {{baseUrl}}
+Content-Type: application/json
+
+{}
+
+### 16e. Owner route without a cookie  ->  401 / 403
+### (Run after logout — request 0d — or in a private window.)
+GET {{baseUrl}}/mine
+Accept: application/json
+
+### 16f. Admin route without a cookie  ->  401 / 403
+GET {{baseUrl}}/admin/businesses
+Accept: application/json
+
+### 16g. Admin route with a non-admin cookie  ->  403
+### (Sign in with 0b, then run this.)
+GET {{baseUrl}}/admin/businesses/status-counts
+Accept: application/json
+
+### 16h. Payment callback with wrong secret  ->  401
+POST {{baseUrl}}/payments/callback/wrong-secret
+Content-Type: application/json
+
+{
+  "providerRef": "{{providerRef}}",
+  "paidAmountKes": 1500
+}
+
+### 16i. Payment callback with missing fields  ->  400
+POST {{baseUrl}}/payments/callback/{{callbackSecret}}
+Content-Type: application/json
+
+{}
+
+### 16j. Suggest category without a cookie  ->  401 / 403
+POST {{baseUrl}}/categories/suggestions
+Content-Type: application/json
+
+{
+  "name": "Unauthenticated Test",
+  "note": "This should fail because no session cookie is present."
+}

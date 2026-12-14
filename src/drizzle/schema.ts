@@ -942,10 +942,14 @@ export const verifications = pgTable(
     type: verificationTypeEnum("type").notNull(),
     status: verificationStatusEnum("status").default("pending").notNull(),
     businessName: varchar("business_name", { length: 255 }),
+    businessId: uuid("business_id").references(() => businesses.id, {
+  onDelete: "cascade",
+}),
     idNumber: varchar("id_number", { length: 80 }),
     reviewedById: uuid("reviewed_by_id").references(() => users.id, {
       onDelete: "set null",
     }),
+
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
     rejectionReason: text("rejection_reason"),
     expiresAt: timestamp("expires_at", { withTimezone: true }),
@@ -958,6 +962,7 @@ export const verifications = pgTable(
   (table) => [
     index("verifications_user_idx").on(table.userId),
     index("verifications_status_idx").on(table.status),
+    index("verifications_business_idx").on(table.businessId),
   ]
 );
 
@@ -2283,6 +2288,10 @@ export const verificationsRelations = relations(verifications, ({ one, many }) =
     references: [users.id],
     relationName: "verification_reviewer",
   }),
+  business: one(businesses, {
+  fields: [verifications.businessId],
+  references: [businesses.id],
+}),
   documents: many(verificationDocuments),
   payments: many(payments),
 }));

@@ -55,9 +55,9 @@ POST {{baseUrl}}/signup
 Content-Type: application/json
 
 {
-  "fullName": "Stack Group",
-  "phone": "0712345671",
-  "email": "{{businessEmail}}",
+  "fullName": "solana Junctions",
+  "phone": "0712345677",
+  "email": "codeme8741@gmail.com",
   "campusId": "{{testCampusId}}",
   "role": "business",
   "password": "{{businessPassword}}"

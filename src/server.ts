@@ -15,6 +15,7 @@ import savedItemsRouter from "./modules/savedItems/saved-items.route";
 import servicesRouter from "./modules/Services/services.route";
 import verificationsRouter from "./modules/verifications/verifications.route";
 import globalSearchRouter from "./modules/global-search/global-search.route";
+import businessRouter from "./modules/businesses/business.routes";
 
 
 
@@ -108,6 +109,7 @@ app.use("/api/listings", listingsRouter);
 app.use("/api/saved", savedItemsRouter);
 app.use("/api/services", servicesRouter);
 app.use("/api/verifications", verificationsRouter);
+app.use("/api/businesses", businessRouter);
 
 app.use("/api/search", globalSearchRouter);
 

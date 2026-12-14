@@ -20,12 +20,17 @@
 
 @baseUrl = http://localhost:5000/api/categories
 @authUrl = http://localhost:5000/api/auth
+@businessBaseUrl = http://localhost:5000/api/businesses
 
 # Replace with real IDs returned from the create requests below
 @categoryId = 3a7d4990-8691-4e28-abd2-e1de215e5781
 @parentCategoryId = 3a7d4990-8691-4e28-abd2-e1de215e5781
 @newParentId = 0f5a9d3e-6b27-4c8e-a1d4-5e9c7b3a2f11
 @suggestionId = 3b8c4d21-9f2e-4a71-b6c8-2d4e5f6a7b8c
+
+# Set this after creating a business category below (request B1)
+@businessCategoryId = 7f4b6d10-9999-4a71-b6c8-2d4e5f6a7b8c
+@businessCategorySlug = retail-shops
 
 @categorySlug = phones-tablets
 @categoryName = Electronics
@@ -759,3 +764,208 @@ Content-Type: application/json
   "type": "marketplace",
   "note": "This should fail because no session cookie is present."
 }
+
+### =========================================================
+### 51. BUSINESS CATEGORIES (ADMIN + PUBLIC)
+### =========================================================
+### These routes live under /api/businesses/categories and
+### /api/businesses/admin/categories — they use the SAME
+### session cookie but are managed by business.service.ts.
+###
+### NOTE: `createBusinessCategoryService` FORCES:
+###   - type: "business"
+###   - isActive: true
+###   - suggestionStatus: "approved"  (from categories.service)
+### You do NOT send `type` or `isActive` in the body — sending
+### them is harmless (they're ignored/overwritten).
+### =========================================================
+
+### =========================================================
+### 51a. CREATE BUSINESS CATEGORY (ADMIN)  [COOKIE: session]
+### Returns the created category — copy the `id` into
+### @businessCategoryId at the top of this file.
+### =========================================================
+
+POST {{businessBaseUrl}}/admin/categories
+Content-Type: application/json
+
+{
+  "name": "Retail Shops",
+  "iconUrl": "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=600&q=80",
+  "sortOrder": 0
+}
+
+### =========================================================
+### 51b. CREATE ANOTHER BUSINESS CATEGORY (no parent)
+### =========================================================
+
+POST {{businessBaseUrl}}/admin/categories
+Content-Type: application/json
+
+{
+  "name": "Food & Beverage Shops",
+  "iconUrl": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=600&q=80",
+  "sortOrder": 1
+}
+
+### =========================================================
+### 51c. CREATE BUSINESS SUBCATEGORY (parent must also be business-type)
+### Set @businessCategoryId to an existing business category first.
+### =========================================================
+
+POST {{businessBaseUrl}}/admin/categories
+Content-Type: application/json
+
+{
+  "name": "Phone Accessories Shops",
+  "parentId": "{{businessCategoryId}}",
+  "sortOrder": 0
+}
+
+### =========================================================
+### 51d. UPDATE A BUSINESS CATEGORY (ADMIN)  [COOKIE: session]
+### =========================================================
+
+PATCH {{businessBaseUrl}}/admin/categories/{{businessCategoryId}}
+Content-Type: application/json
+
+{
+  "name": "Retail Shops & Stores",
+  "iconUrl": "https://example.com/icons/retail.png",
+  "sortOrder": 2
+}
+
+### =========================================================
+### 51e. DEACTIVATE A BUSINESS CATEGORY (ADMIN)  [COOKIE: session]
+### =========================================================
+
+PATCH {{businessBaseUrl}}/admin/categories/{{businessCategoryId}}
+Content-Type: application/json
+
+{
+  "isActive": false
+}
+
+### =========================================================
+### 51f. RE-ACTIVATE A BUSINESS CATEGORY (ADMIN)  [COOKIE: session]
+### =========================================================
+
+PATCH {{businessBaseUrl}}/admin/categories/{{businessCategoryId}}
+Content-Type: application/json
+
+{
+  "isActive": true
+}
+
+### =========================================================
+### 52. BUSINESS CATEGORY SUGGESTIONS (BUSINESS USER + ADMIN)
+### =========================================================
+### The business user suggests a category; the admin approves
+### or rejects it. Suggestions are created with:
+###   - type: "business"
+###   - isActive: false
+###   - suggestionStatus: "pending"
+### =========================================================
+
+### 52a. SUGGEST A BUSINESS CATEGORY (BUSINESS USER)  [COOKIE: session]
+### Sign in via request 0b first. The `note` is REQUIRED by
+### categories.service — it will fail with 400 if omitted.
+### =========================================================
+
+POST {{businessBaseUrl}}/categories/suggestions
+Content-Type: application/json
+
+{
+  "name": "Solar & Inverter Shops",
+  "note": "We sell solar panels and inverters on campus and need a dedicated business category to list our products."
+}
+
+### 52b. LIST MY BUSINESS CATEGORY SUGGESTIONS (BUSINESS USER)  [COOKIE: session]
+### =========================================================
+
+GET {{businessBaseUrl}}/categories/suggestions/mine
+Accept: application/json
+
+### 52c. LIST PENDING BUSINESS CATEGORY SUGGESTIONS (ADMIN)  [COOKIE: session]
+### Requires admin cookie.
+### =========================================================
+
+GET {{businessBaseUrl}}/admin/categories/suggestions
+Accept: application/json
+
+### 52d. APPROVE A BUSINESS CATEGORY SUGGESTION (ADMIN)  [COOKIE: session]
+### Set @suggestionId to a real pending suggestion id.
+### =========================================================
+
+POST {{businessBaseUrl}}/admin/categories/suggestions/{{suggestionId}}/approve
+Content-Type: application/json
+
+{}
+
+### 52e. REJECT A BUSINESS CATEGORY SUGGESTION (ADMIN)  [COOKIE: session]
+### =========================================================
+
+POST {{businessBaseUrl}}/admin/categories/suggestions/{{suggestionId}}/reject
+Content-Type: application/json
+
+{
+  "reason": "Please use the existing Retail Shops category for now."
+}
+
+### =========================================================
+### 53. VERIFY BUSINESS CATEGORIES ARE USABLE
+### =========================================================
+### Once at least one business category exists with
+### isActive: true and suggestionStatus: "approved",
+### the following should return it.
+### =========================================================
+
+### 53a. LIST ACTIVE BUSINESS CATEGORIES (PUBLIC — no cookie)
+### Empty array means no business category exists yet —
+### create one via request 51a first.
+### =========================================================
+
+GET {{businessBaseUrl}}/categories
+Accept: application/json
+
+### 53b. GET BUSINESS CATEGORY TREE (PUBLIC — no cookie)
+### =========================================================
+
+GET {{businessBaseUrl}}/categories/tree
+Accept: application/json
+
+### 53c. GET BUSINESS CATEGORY BY SLUG (PUBLIC — no cookie)
+### Set @businessCategorySlug to the slug of a created category.
+### =========================================================
+
+GET {{businessBaseUrl}}/categories/slug/{{businessCategorySlug}}
+Accept: application/json
+
+### =========================================================
+### 54. SMOKE TEST — CREATE A BUSINESS USING THE NEW CATEGORY
+### =========================================================
+### Requires:
+###   @categoryId  -> set to @businessCategoryId
+###   @campusId    -> set to a real, active campus id
+### Get an active campus from: GET /api/campuses/active
+### =========================================================
+
+### 54a. CREATE A BUSINESS (CAMPUS SCOPE)  [COOKIE: session]
+### Expected: 201 Created.
+### If you still get "Choose an active business category",
+### run request 53a first to confirm the category exists.
+### =========================================================
+
+# POST {{businessBaseUrl}}
+# Content-Type: application/json
+
+# {
+#   "name": "Kampo Shop",
+#   "description": "A test business for the KampoMarket API.",
+#   "phone": "+254700000000",
+#   "whatsapp": "+254700000000",
+#   "email": "kampo@example.com",
+#   "categoryId": "{{businessCategoryId}}",
+#   "scope": "campus",
+#   "primaryCampusId": "{{campusId}}"
+# }
