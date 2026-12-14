@@ -1114,10 +1114,9 @@ export async function getActivePlacementsService(opts: { placement: Placement; c
     where: and(
       running(),
       eq(businessCampaigns.placement, opts.placement),
-      targeted,
-      eq(businesses.status, "active"),
-      isNull(businesses.deletedAt),
-      opts.categoryId ? eq(businesses.categoryId, opts.categoryId) : undefined
+      targeted
+      // NOTE: businesses.* is NOT in this query's FROM clause, so we
+      // cannot reference it here. Business-level checks happen below.
     ),
     with: {
       business: true,
@@ -1130,6 +1129,7 @@ export async function getActivePlacementsService(opts: { placement: Placement; c
 
   return rows
     .filter((x) => x.business && x.business.status === "active" && !x.business.deletedAt)
+    .filter((x) => !opts.categoryId || x.business?.categoryId === opts.categoryId)
     .map((x) => ({
       ...x,
       products: x.products
@@ -1446,3 +1446,5 @@ export const adminActivateCampaignService = (adminId: string, campaignId: string
     await notify(tx, campaign.createdById, "Campaign is live", campaign.name, "payment", { campaignId });
     return payment!;
   });
+
+  

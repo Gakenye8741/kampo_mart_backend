@@ -1,0 +1,240 @@
+### =========================================================
+### KAMPOMARKET — CAMPAIGN ACTIVATION (dedicated file)
+### =========================================================
+### Goal: get an active home_banner campaign for a campus
+### so GET /placements returns it.
+###
+### Prerequisite:
+###   - A business that is status=active (admin-approved)
+###   - A product owned by that business
+###   - An active campus id (Laikipia = c07caa28-…)
+###
+### The campaign lifecycle is:
+###   draft → (submit) → pending_payment → (pay) → active
+###
+### Steps below are in order. Run them one by one.
+### =========================================================
+
+@baseUrl = http://localhost:5000/api/businesses
+@authUrl = http://localhost:5000/api/auth
+
+# ── IDs you already have ─────────────────────────────────
+@businessId = 06b8fd71-f6b4-41ed-a05e-167fcac3663a
+@productId = 547ac746-1807-4195-8a20-95ea886b6b34
+@campusId = c07caa28-2257-4a06-bb4f-ba549a7ba052
+
+# ── IDs you'll fill as you go ────────────────────────────
+@campaignId = 992b7693-c9a5-45fc-8442-26bc1c637b1f
+@paymentId = 0ef8f3cd-98bb-4de0-987b-6598fee896a0
+@providerRef = MPESA-TEST-001
+
+### =========================================================
+### 0. AUTHENTICATE
+### =========================================================
+
+### 0a. Sign in as ADMIN (needed for step 13g approve)
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "identifier": "admin@kampomarket.com",
+  "password": "Gakenye123#"
+}
+
+### 0b. Sign in as BUSINESS USER (needed for campaign create/submit/pay)
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "identifier": "programminggakenye@gmail.com",
+  "password": "Gakenye123#"
+}
+
+### =========================================================
+### 1. VERIFY PREREQUISITES
+### =========================================================
+### Business must be active, product must exist, campus active.
+### =========================================================
+
+### 1a. Check the business is active (admin endpoint)
+GET {{baseUrl}}/admin/businesses?status=active&page=1&limit=10
+Accept: application/json
+
+### 1b. If business is NOT active → approve it (admin)
+POST {{baseUrl}}/admin/businesses/{{businessId}}/approve
+Content-Type: application/json
+
+{}
+
+### 1c. Verify the product exists and is active
+GET {{baseUrl}}/products/{{productId}}
+Accept: application/json
+
+### 1d. Verify the campus is active
+GET http://localhost:5000/api/campuses/active?page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 2. CREATE THE CAMPAIGN (business user)
+### =========================================================
+### Note the date window is "now-ish" so it's immediately
+### eligible: start = today, end = +14 days.
+### =========================================================
+
+### 2a. Create a campus_specific home_banner campaign
+POST {{baseUrl}}/mine/{{businessId}}/campaigns
+Content-Type: application/json
+
+{
+  "name": "Activation Test Campaign",
+  "description": "Made to appear on home screen",
+  "placement": "home_banner",
+  "startsAt": "2026-12-14T00:00:00.000Z",
+  "endsAt": "2026-12-28T00:00:00.000Z",
+  "targetScope": "campus_specific",
+  "campusIds": ["{{campusId}}"],
+  "productIds": ["{{productId}}"]
+}
+
+### ⚠️ Copy the returned `campaign.id` into @campaignId
+
+### 2b. Confirm the campaign is in draft with a positive amountKes
+GET {{baseUrl}}/campaigns/{{campaignId}}
+Accept: application/json
+
+### =========================================================
+### 3. SUBMIT FOR PAYMENT (business user)
+### =========================================================
+### Moves draft → pending_payment.
+### Requires: amountKes > 0, endsAt in the future.
+### =========================================================
+
+### 3a. Submit
+POST {{baseUrl}}/campaigns/{{campaignId}}/submit
+Content-Type: application/json
+
+{}
+
+### 3b. Confirm status is now pending_payment
+GET {{baseUrl}}/campaigns/{{campaignId}}
+Accept: application/json
+
+### =========================================================
+### 4. PAY FOR THE CAMPAIGN (business user)
+### =========================================================
+### Creates a pending payment row. Copy the payment id.
+### =========================================================
+
+### 4a. Initiate payment
+POST {{baseUrl}}/campaigns/{{campaignId}}/payments
+Content-Type: application/json
+
+{
+  "method": "mpesa",
+  "phone": "+254700000000"
+}
+
+### ⚠️ Copy the returned `payment.id` into @paymentId
+
+### =========================================================
+### 5. ACTIVATE — pick ONE of the three options below
+### =========================================================
+### 5A: Use admin status flip (needs the 15m route wired)
+### 5B: Use the payment callback (needs matching PAYMENT_CALLBACK_SECRET)
+### 5C: Skip the payment row and use adminActivateCampaignService
+###     (needs the 15n route wired)
+###
+### If you haven't wired the admin override routes yet,
+### use option 5B or the SQL at the very bottom.
+### =========================================================
+
+### ── 5A. ADMIN — flip payment status to succeeded ─────────
+### The service also sets campaign.status = "active".
+### Requires: admin cookie + the 15m route.
+### =========================================================
+
+PATCH {{baseUrl}}/admin/payments/{{paymentId}}/status
+Content-Type: application/json
+
+{
+  "status": "succeeded",
+  "reason": "Activated manually for testing."
+}
+
+### ── 5B. CALLBACK — confirm with matching providerRef ─────
+### Requires: 15h to attach a ref first, then this.
+### =========================================================
+
+### 5B-1. Attach providerRef (admin, needs 15h route)
+POST {{baseUrl}}/admin/payments/{{paymentId}}/attach-ref
+Content-Type: application/json
+
+{
+  "providerRef": "{{providerRef}}"
+}
+
+### 5B-2. Fire the callback (public, needs PAYMENT_CALLBACK_SECRET
+### to match the .env value; must equal campaign.amountKes)
+### ⚠️ Replace the amount with your actual campaign.amountKes
+POST {{baseUrl}}/payments/callback/change-me-payment-callback-secret
+Content-Type: application/json
+
+{
+  "providerRef": "{{providerRef}}",
+  "paidAmountKes": 7500
+}
+
+### ── 5C. DIRECT ACTIVATION without an existing payment ────
+### Requires: the 15n route (adminActivateCampaign)
+### =========================================================
+
+POST {{baseUrl}}/admin/campaigns/{{campaignId}}/activate
+Content-Type: application/json
+
+{
+  "reason": "Activated manually — no payment."
+}
+
+### =========================================================
+### 6. VERIFY THE CAMPAIGN IS ACTIVE
+### =========================================================
+
+### 6a. Campaign detail — expect status: "active"
+GET {{baseUrl}}/campaigns/{{campaignId}}
+Accept: application/json
+
+### 6b. Admin list — expect it under "active"
+GET {{baseUrl}}/admin/campaigns?status=active&page=1&limit=10
+Accept: application/json
+
+### 6c. **THE KEY CHECK** — public placements feed
+GET {{baseUrl}}/placements?placement=home_banner&campusId={{campusId}}
+Accept: application/json
+
+### Expected: placements array now contains your campaign.
+### If it's STILL empty after 6a shows "active", check:
+###   - the campaign's campuses list via 6d
+###   - the campaign's products list via 6e
+###   - the business's status is "active" (via 1a)
+### =========================================================
+
+### 6d. Campaign campuses — expect 1 entry matching @campusId
+GET {{baseUrl}}/campaigns/{{campaignId}}/campuses
+Accept: application/json
+
+### 6e. Campaign products — expect @productId
+GET {{baseUrl}}/campaigns/{{campaignId}}/products
+Accept: application/json
+
+### =========================================================
+### 7. FALLBACK — SQL (if none of the above worked)
+### =========================================================
+### Run this in psql / Drizzle Studio to flip the
+### campaign directly. Fastest path.
+###
+### UPDATE business_campaigns
+###    SET status = 'active'
+###  WHERE id = '<paste @campaignId>';
+###
+### Then re-run 6c.
+### =========================================================
