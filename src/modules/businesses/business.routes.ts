@@ -121,6 +121,10 @@ import {
   getCampusReach,
   setPaymentStatus,
   activateCampaign,
+  // NEW — public campaign detail (added)
+  getPublicCampaign,
+  adminAttachProviderRef,
+  adminMarkPaymentFailed,
 } from "./business.controller";
 import { requireAuth, requireRole } from "../../middlewares/auth.middleware";
 
@@ -157,6 +161,13 @@ businessRouter.get("/placements", getPlacements);
 businessRouter.post("/placements/impressions", recordImpressions);
 businessRouter.post("/campaigns/:id/click", recordClick);
 businessRouter.post("/campaigns/:id/call", recordCall);
+
+// PUBLIC campaign detail — added.
+// ⚠️ Must be declared BEFORE the auth-required `/campaigns/:id`,
+// otherwise Express matches "public" as an :id value.
+// This endpoint returns only ACTIVE, non-expired campaigns and
+// only public-safe fields (no payment data, no owner id).
+businessRouter.get("/campaigns/public/:id", getPublicCampaign);
 
 // Payment provider callback (protected by the secret)
 businessRouter.post("/payments/callback/:secret", paymentCallback);
@@ -286,14 +297,9 @@ businessRouter.get("/admin/analytics/revenue-by-placement", requireAuth, require
 businessRouter.get("/admin/analytics/top-spenders", requireAuth, requireRole("admin"), getTopSpenders);
 businessRouter.get("/admin/analytics/campus-reach", requireAuth, requireRole("admin"), getCampusReach);
 
-import { adminAttachProviderRef, adminMarkPaymentFailed } from "./business.controller";
-
-// before payment is confirmed
+// Admin payment/campaign overrides
 businessRouter.post("/admin/payments/:id/attach-ref", requireAuth, requireRole("admin"), adminAttachProviderRef);
-// simulate provider failure (optional — handy for testing "held" path)
 businessRouter.post("/admin/payments/mark-failed", requireAuth, requireRole("admin"), adminMarkPaymentFailed);
-
-
 businessRouter.patch("/admin/payments/:id/status", requireAuth, requireRole("admin"), setPaymentStatus);
 businessRouter.post("/admin/campaigns/:id/activate", requireAuth, requireRole("admin"), activateCampaign);
 

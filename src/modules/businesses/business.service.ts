@@ -1448,3 +1448,38 @@ export const adminActivateCampaignService = (adminId: string, campaignId: string
   });
 
   
+  export async function getPublicCampaignByIdService(id: string) {
+  const campaign = await db.query.businessCampaigns.findFirst({
+    where: and(
+      eq(businessCampaigns.id, id),
+      eq(businessCampaigns.status, "active"),
+      lte(businessCampaigns.startsAt, new Date()),
+      gt(businessCampaigns.endsAt, new Date())
+    ),
+    with: {
+      business: {
+        columns: {
+          id: true,
+          name: true,
+          slug: true,
+          logoUrl: true,
+          coverUrl: true,
+          isVerified: true,
+          categoryId: true,
+          primaryCampusId: true,
+          scope: true,
+          // ↓ add these two so the guard below can read them
+          status: true,
+          deletedAt: true,
+        },
+      },
+      campuses: { with: { campus: true } },
+      products: { with: { product: true } },
+    },
+  });
+  if (!campaign) fail("NOT_FOUND", "Campaign not found");
+  if (campaign!.business.status !== "active" || campaign!.business.deletedAt) {
+    fail("NOT_FOUND", "Campaign not found");
+  }
+  return campaign!;
+}

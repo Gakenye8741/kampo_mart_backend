@@ -177,8 +177,8 @@ POST {{baseUrl}}/login
 Content-Type: application/json
 
 {
-  "identifier": "student1@kampomarket.test",
-  "password": "wrong-password"
+  "identifier": "{{testEmail}}",
+  "password": "12345678"
 }
 
 ###

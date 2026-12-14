@@ -238,3 +238,50 @@ Accept: application/json
 ###
 ### Then re-run 6c.
 ### =========================================================
+
+### =========================================================
+### KAMPOMARKET — PUBLIC CAMPAIGN DETAIL TEST
+### =========================================================
+### Tests the newly added public route:
+###   GET /api/businesses/campaigns/public/:id
+###
+### No cookie required — this endpoint is PUBLIC.
+### Returns only active, non-expired campaigns.
+### =========================================================
+
+@baseUrl = http://localhost:5000/api/businesses
+
+### The active campaign you already created
+@campaignId = 992b7693-c9a5-45fc-8442-26bc1c637b1f
+
+### =========================================================
+### 1. PUBLIC — fetch a single active campaign
+### =========================================================
+### Expected: 200 OK with the campaign + its business + products.
+### No auth needed.
+### =========================================================
+
+GET {{baseUrl}}/campaigns/public/{{campaignId}}
+Accept: application/json
+
+### =========================================================
+### 2. PUBLIC — non-existent id (expect 404)
+### =========================================================
+
+GET {{baseUrl}}/campaigns/public/00000000-0000-0000-0000-000000000000
+Accept: application/json
+
+### =========================================================
+### 3. PUBLIC — invalid uuid (expect 400)
+### =========================================================
+
+GET {{baseUrl}}/campaigns/public/not-a-uuid
+Accept: application/json
+
+### =========================================================
+### 4. CONTROL — the OLD owner-only route (expect 403
+###    when logged in as a non-owner, or 401 when logged out)
+### =========================================================
+
+GET {{baseUrl}}/campaigns/{{campaignId}}
+Accept: application/json

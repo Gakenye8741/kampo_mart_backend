@@ -124,6 +124,7 @@ import {
   BusinessError,
   adminActivateCampaignService,
   adminSetPaymentStatusService,
+  getPublicCampaignByIdService,
 } from "./business.service";
 import {
   addProductImagesValidator,
@@ -1775,6 +1776,21 @@ export const activateCampaign: RequestHandler = async (req, res) => {
 
     const payment = await adminActivateCampaignService(userId, id, parsed.data.reason);
     return void res.status(200).json({ message: "Campaign activated.", payment });
+  } catch (err) {
+    return sendError(res, err);
+  }
+};
+
+export const getPublicCampaign: RequestHandler = async (req, res) => {
+  try {
+    const id = idParam(req, "id");
+    const campaign = await getPublicCampaignByIdService(id);
+
+    // strip the internal-only fields before responding
+    const { status: _bs, deletedAt: _bd, ...publicBusiness } = campaign.business;
+    const safe = { ...campaign, business: publicBusiness };
+
+    return void res.status(200).json({ message: "Campaign fetched.", campaign: safe });
   } catch (err) {
     return sendError(res, err);
   }
