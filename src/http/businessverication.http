@@ -1,0 +1,57 @@
+@verifUrl = http://localhost:5000/api/verifications
+@authUrl  = http://localhost:5000/api/auth
+
+@businessId = 06b8fd71-f6b4-41ed-a05e-167fcac3663a
+
+### 1. Sign in as the BUSINESS OWNER (the user who owns the business)
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "identifier": "programminggakenye@gmail.com",
+  "password": "Gakenye123#"
+}
+
+### 2. Apply for business verification  -> 201
+# @name createVerification
+POST {{verifUrl}}
+Content-Type: application/json
+
+{
+  "type": "business",
+  "businessName": "Kampo Shop",
+  "idNumber": "12345678",
+  "documents": [
+    {
+      "documentType": "business_permit",
+      "fileUrl": "https://res.cloudinary.com/demo/image/upload/permit.pdf"
+    },
+    {
+      "documentType": "national_id",
+      "fileUrl": "https://res.cloudinary.com/demo/image/upload/id.jpg"
+    }
+  ]
+}
+### 3. Save the new verification id
+@verificationId = {{createVerification.response.body.data.verification.id}}
+
+### 4. Sign in as ADMIN
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "admin@kampomarket.com",
+  "password": "Gakenye123#"
+}
+
+### 5. (Optional) See the request waiting in the queue
+GET {{verifUrl}}/admin/pending?page=1&limit=10
+Accept: application/json
+
+### 6. Approve it  -> 200
+PATCH {{verifUrl}}/admin/{{verificationId}}/review
+Content-Type: application/json
+
+{
+  "status": "approved"
+}

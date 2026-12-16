@@ -883,6 +883,12 @@ export const reviews = pgTable(
       onDelete: "cascade",
     }),
     brandId: uuid("brand_id").references(() => brands.id, { onDelete: "cascade" }),
+    businessId: uuid("business_id").references(() => businesses.id, {
+      onDelete: "cascade",
+    }),
+    productId: uuid("product_id").references(() => businessProducts.id, {
+      onDelete: "cascade",
+    }),
     rating: integer("rating").notNull(),
     title: varchar("title", { length: 255 }),
     body: text("body"),
@@ -900,14 +906,18 @@ export const reviews = pgTable(
     index("reviews_service_idx").on(table.serviceId),
     index("reviews_hostel_idx").on(table.hostelId),
     index("reviews_brand_idx").on(table.brandId),
+    index("reviews_business_idx").on(table.businessId),
+    index("reviews_product_idx").on(table.productId),
     uniqueIndex("reviews_reviewer_listing_uq").on(table.reviewerId, table.listingId),
     uniqueIndex("reviews_reviewer_service_uq").on(table.reviewerId, table.serviceId),
     uniqueIndex("reviews_reviewer_hostel_uq").on(table.reviewerId, table.hostelId),
     uniqueIndex("reviews_reviewer_brand_uq").on(table.reviewerId, table.brandId),
+    uniqueIndex("reviews_reviewer_business_uq").on(table.reviewerId, table.businessId),
+    uniqueIndex("reviews_reviewer_product_uq").on(table.reviewerId, table.productId),
     check("reviews_rating_range", sql`rating >= 1 AND rating <= 5`),
     check(
       "reviews_one_target",
-      sql`num_nonnulls(listing_id, service_id, hostel_id, brand_id) <= 1`
+      sql`num_nonnulls(listing_id, service_id, hostel_id, brand_id, business_id, product_id) <= 1`
     ),
   ]
 );
@@ -1671,6 +1681,8 @@ export const businessProducts = pgTable(
     stock: integer("stock").default(0).notNull(),
     coverImageUrl: text("cover_image_url"),
     isActive: boolean("is_active").default(true).notNull(),
+    ratingAvg: numeric("rating_avg", { precision: 3, scale: 2 }).default("0").notNull(),
+    ratingCount: integer("rating_count").default(0).notNull(),
     viewCount: integer("view_count").default(0).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull().$onUpdate(() => new Date()),
@@ -2265,6 +2277,14 @@ export const reviewsRelations = relations(reviews, ({ one, many }) => ({
     fields: [reviews.brandId],
     references: [brands.id],
   }),
+  business: one(businesses, {
+    fields: [reviews.businessId],
+    references: [businesses.id],
+  }),
+  product: one(businessProducts, {
+    fields: [reviews.productId],
+    references: [businessProducts.id],
+  }),
   replies: many(reviewReplies),
   reports: many(reports),
 }));
@@ -2671,6 +2691,7 @@ export const businessesRelations = relations(businesses, ({ one, many }) => ({
   primaryCampus: one(campuses, { fields: [businesses.primaryCampusId], references: [campuses.id] }),
   products: many(businessProducts),
   campaigns: many(businessCampaigns),
+  reviews: many(reviews),
 }));
 
 export const businessProductsRelations = relations(businessProducts, ({ one, many }) => ({
@@ -2678,8 +2699,8 @@ export const businessProductsRelations = relations(businessProducts, ({ one, man
   category: one(categories, { fields: [businessProducts.categoryId], references: [categories.id] }),
   images: many(businessProductImages),
   campaigns: many(businessCampaignProducts),
+  reviews: many(reviews),
 }));
-
 export const businessProductImagesRelations = relations(businessProductImages, ({ one }) => ({
   product: one(businessProducts, { fields: [businessProductImages.productId], references: [businessProducts.id] }),
 }));

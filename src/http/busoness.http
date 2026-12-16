@@ -37,7 +37,7 @@
 @businessId = 06b8fd71-f6b4-41ed-a05e-167fcac3663a
 # SECOND, DIFFERENT business — used for bulk-approve & transfer tests
 @otherBusinessId = 5b2a9c31-7d84-4f96-b2e7-9c1e3f5a8d04
-@productId = 547ac746-1807-4195-8a20-95ea886b6b34
+@productId = cf92a3b2-48cb-4811-92aa-71a295a226dd
 @imageId = 9573e221-33d2-4483-bf2f-df77c643356a
 @campaignId = a3ff1dad-a96d-4927-bc36-cfc0f42b906f
 @suggestionId = d18d9157-8888-4c8e-a1d4-5e9c7b3a2f11
@@ -145,7 +145,7 @@ Accept: application/json
 ### =========================================================
 
 ### 3a. Search products
-GET {{baseUrl}}/products?search=phone&page=1&limit=10
+GET {{baseUrl}}/products?search=iphone-13&page=1&limit=10
 Accept: application/json
 
 ### 3b. Get product by slug
@@ -362,10 +362,11 @@ POST {{baseUrl}}/mine/{{businessId}}/products
 Content-Type: application/json
 
 {
-  "title": "iPhone 13",
-  "priceKes": 85000,
+  "title": "iPhone 17 pro",
+  "priceKes": 185000,
   "stock": 10,
-  "description": "Brand new iPhone 13."
+  "description": "Brand new iPhone 17 pro.",
+  "categoryId":"{{categoryId}}"
 }
 
 ### 8b. Bulk create products
@@ -397,7 +398,7 @@ Content-Type: application/json
 
 {
   "ids": ["{{productId}}"],
-  "isActive": false
+  "isActive": true
 }
 
 ### 8g. Bulk update prices
@@ -482,18 +483,17 @@ Accept: application/json
 ### 9a. Get product images
 GET {{baseUrl}}/products/{{productId}}/images
 Accept: application/json
-
-### 9b. Add product images (real iPhone photos)
+### 9b. Add product images (real iPhone 17 Pro Max photos)
 POST {{baseUrl}}/products/{{productId}}/images
 Content-Type: application/json
 
 {
   "urls": [
-    "https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1591337676887-a217a6970a8a?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1580910051074-3eb694886505?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=800&q=80",
-    "https://images.unsplash.com/photo-1603891128711-11b4b03bb138?auto=format&fit=crop&w=800&q=80"
+    "https://unsplash.com/photos/kVBqn4jQA2w/download?force=true&w=800",
+    "https://unsplash.com/photos/J1qp-1ymyTo/download?force=true&w=800",
+    "https://unsplash.com/photos/6Cs9jfdKwK4/download?force=true&w=800",
+    "https://unsplash.com/photos/bkbYZrM-lSU/download?force=true&w=800",
+    "https://unsplash.com/photos/_ET20g7ObQo/download?force=true&w=800"
   ]
 }
 
@@ -518,7 +518,7 @@ Content-Type: application/json
 }
 
 ### 9f. Set cover image
-POST {{baseUrl}}/images/{{imageId}}/cover
+POST {{baseUrl}}/images/6b175bbf-5177-4457-b15b-a1bcfa9cd050/cover
 Content-Type: application/json
 
 {}
@@ -1020,7 +1020,7 @@ Accept: application/json
 ### =========================================================
 ### 13. ADMIN — BUSINESSES  [COOKIE: session — role=admin]
 ### =========================================================
-
+@gakenyebusinessId = 97a0a5a0-c322-411c-8320-4cd971882757
 ### 13a. Admin list businesses
 GET {{baseUrl}}/admin/businesses?status=pending&page=1&limit=10
 Accept: application/json
@@ -1042,7 +1042,7 @@ POST {{baseUrl}}/admin/businesses/bulk-approve
 Content-Type: application/json
 
 {
-  "ids": ["{{businessId}}"]
+  "ids": ["{{gakenyebusinessId}}"]
 }
 
 ### 13f. Business audit trail
@@ -1393,3 +1393,6 @@ Content-Type: application/json
   "name": "Unauthenticated Test",
   "note": "This should fail because no session cookie is present."
 }
+
+###
+GET {{baseUrl}}?categoryId={{categoryId}}&page=1&limit=10

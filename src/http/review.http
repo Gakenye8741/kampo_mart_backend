@@ -1,0 +1,261 @@
+### =========================================================
+### KAMPOMARKET - REVIEWS API  (VS Code REST Client)
+### =========================================================
+### Auth uses session cookies. Signing in REPLACES the current
+### session, so run the matching login before each section.
+###
+### Three accounts:
+###   REVIEWER - writes reviews (must NOT own the business)
+###   OWNER    - owns the business/product/service, replies
+###   ADMIN    - moderation
+### =========================================================
+
+@baseUrl = http://localhost:5000/api/reviews
+@authUrl = http://localhost:5000/api/auth
+
+@reviewerLogin = brayogakenye04@gmail.com
+@ownerLogin = programminggakenye@gmail.com
+@adminLogin = admin@kampomarket.com
+# Fill in locally. Do not commit real passwords.
+@password = 12345678
+
+@businessId = 06b8fd71-f6b4-41ed-a05e-167fcac3663a
+@productId = cf92a3b2-48cb-4811-92aa-71a295a226dd
+# Replace with a real service id from your DB
+@serviceId = 7a8204dc-bb4d-49f1-b72f-052b309d7762
+# The OWNER's user id (GET /api/auth/me while signed in as owner)
+@ownerUserId = 00000000-0000-0000-0000-000000000000
+
+### =========================================================
+### 0. AUTHENTICATION
+### =========================================================
+
+### 0a. Sign in as REVIEWER
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{ "identifier": "{{reviewerLogin}}", "password": "{{password}}" }
+
+### 0b. Sign in as OWNER
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{ "identifier": "{{ownerLogin}}", "password": "Gakenye123#" }
+
+### 0c. Sign in as ADMIN
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{ "identifier": "{{adminLogin}}", "password": "{{password}}" }
+
+### 0d. Who am I?
+GET {{authUrl}}/me
+
+### 0e. Sign out
+POST {{authUrl}}/logout
+
+### =========================================================
+### 1. CREATE  [sign in as REVIEWER: 0a]  expect 201
+### =========================================================
+
+### 1a. Review a business
+# @name businessReview
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "businessId": "{{businessId}}",
+  "rating": 5,
+  "title": "Great shop",
+  "body": "Friendly service and fair prices."
+}
+
+###
+@businessReviewId = 8d018d7c-7327-466d-993f-c0b609078041
+
+### 1b. Review a product
+# @name productReview
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "productId": "{{productId}}",
+  "rating": 4,
+  "title": "Works well",
+  "body": "Good phone, delivery took a while."
+}
+
+###
+@productReviewId = 9f5ec9f0-6fba-44a5-8789-4bb40daca45d
+
+### 1c. Review a service
+# @name serviceReview
+POST {{baseUrl}}
+Content-Type: application/json
+
+{
+  "serviceId": "{{serviceId}}",
+  "rating": 3,
+  "body": "Decent work, arrived late."
+}
+
+###
+@serviceReviewId = b13f57d8-2fd1-4180-8a56-45ebe761e243
+
+### =========================================================
+### 2. PUBLIC READS  (no sign in needed)
+### =========================================================
+
+### 2a. Business reviews
+GET {{baseUrl}}?businessId={{businessId}}&limit=10&offset=0
+
+### 2b. Product reviews
+GET {{baseUrl}}?productId={{productId}}
+
+### 2c. Service reviews
+GET {{baseUrl}}?serviceId={{serviceId}}
+
+### 2d. Business rating summary
+GET {{baseUrl}}/summary?businessId={{businessId}}
+
+### 2e. Product rating summary
+GET {{baseUrl}}/summary?productId={{productId}}
+
+### 2f. Service rating summary
+GET {{baseUrl}}/summary?serviceId={{serviceId}}
+
+### 2g. One review
+GET {{baseUrl}}/{{businessReviewId}}
+
+### 2h. Reviews the owner has received
+GET {{baseUrl}}/user/{{ownerUserId}}
+
+### =========================================================
+### 3. MY REVIEWS  [REVIEWER: 0a]
+### =========================================================
+
+### 3a. List my reviews
+GET {{baseUrl}}/me
+
+### 3b. Edit a review
+PATCH {{baseUrl}}/{{businessReviewId}}
+Content-Type: application/json
+
+{ "rating": 4, "body": "Updated: still good, a bit busy." }
+
+### =========================================================
+### 4. REPLIES
+### =========================================================
+
+### 4a. Reply  [OWNER: 0b]  expect 201
+# @name reply
+POST {{baseUrl}}/{{businessReviewId}}/replies
+Content-Type: application/json
+
+{ "body": "Thank you for visiting!" }
+
+###
+@replyId = eb10b4fa-fdf5-4257-a641-d817ec1e3926
+
+### 4b. List replies
+GET {{baseUrl}}/{{businessReviewId}}/replies
+
+### 4c. Edit reply  [OWNER]
+PATCH {{baseUrl}}/replies/{{replyId}}
+Content-Type: application/json
+
+{ "body": "Thank you, see you again!" }
+
+### 4d. Delete reply  [OWNER or ADMIN]
+DELETE {{baseUrl}}/replies/{{replyId}}
+
+### =========================================================
+### 5. ADMIN  [ADMIN: 0c]
+### =========================================================
+
+### 5a. List by status
+GET {{baseUrl}}/admin?status=published&limit=20
+
+### 5b. Hide one review (then re-run 2a and 2d)
+PATCH {{baseUrl}}/admin/{{businessReviewId}}/status
+Content-Type: application/json
+
+{ "status": "hidden" }
+
+### 5c. Bulk restore
+PATCH {{baseUrl}}/admin/status
+Content-Type: application/json
+
+{
+  "ids": ["{{businessReviewId}}", "{{productReviewId}}"],
+  "status": "published"
+}
+
+### 5d. Recalculate the owner's rating
+POST {{baseUrl}}/admin/users/{{ownerUserId}}/recalculate
+
+### =========================================================
+### 6. EXPECTED FAILURES  [REVIEWER unless noted]
+### =========================================================
+
+### 6a. Duplicate review -> 409 (run 1a first)
+POST {{baseUrl}}
+Content-Type: application/json
+
+{ "businessId": "{{businessId}}", "rating": 5 }
+
+### 6b. Rating out of range -> 400
+POST {{baseUrl}}
+Content-Type: application/json
+
+{ "businessId": "{{businessId}}", "rating": 6 }
+
+### 6c. Two targets -> 400
+POST {{baseUrl}}
+Content-Type: application/json
+
+{ "businessId": "{{businessId}}", "productId": "{{productId}}", "rating": 5 }
+
+### 6d. No target -> 400
+POST {{baseUrl}}
+Content-Type: application/json
+
+{ "rating": 5 }
+
+### 6e. Forbidden field -> 400
+POST {{baseUrl}}
+Content-Type: application/json
+
+{ "businessId": "{{businessId}}", "rating": 5, "isVerifiedPurchase": true }
+
+### 6f. Reviewing yourself -> 400  [OWNER: 0b]
+POST {{baseUrl}}
+Content-Type: application/json
+
+{ "businessId": "{{businessId}}", "rating": 5 }
+
+### 6g. Editing someone else's review -> 403  [OWNER: 0b]
+PATCH {{baseUrl}}/{{businessReviewId}}
+Content-Type: application/json
+
+{ "rating": 1 }
+
+### 6h. Non-admin on admin route -> 403
+GET {{baseUrl}}/admin?status=published
+
+### 6i. No session -> 401  (run 0e first)
+GET {{baseUrl}}/me
+
+### =========================================================
+### 7. DELETE  [REVIEWER: 0a]  run last
+### =========================================================
+### Soft delete: reviewing the same item again still gives 409.
+
+### 7a. Delete business review
+DELETE {{baseUrl}}/{{businessReviewId}}
+
+### 7b. Delete product review
+DELETE {{baseUrl}}/{{productReviewId}}
+
+### 7c. Delete service review
+DELETE {{baseUrl}}/{{serviceReviewId}}
