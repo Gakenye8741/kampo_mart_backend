@@ -1,0 +1,102 @@
+### =========================================================
+### KAMPOMARKET — MONETIZATION PUBLIC TESTS
+### =========================================================
+### Base: /api/monetization
+### No cookie required. Everything in this file is PUBLIC.
+### =========================================================
+
+@baseUrl = http://localhost:5000/api/monetization
+@authUrl = http://localhost:5000/api/auth
+
+# ── IDs (from auth run — real values) ───────────────────
+@campusId       = 11b20c5e-a18d-42d1-9985-e5b445f94eed
+@planId         = 2315e40c-67a0-4ae9-8ee5-c2e418879c6c
+@challengeId    = e597909f-f3ec-48e3-a688-e5654d48e1f7
+@adId           = 347e64dd-7d38-4aa8-b5ad-7f069b33d2fd
+@entryId        = 623d5e71-9d4b-4939-a029-a87f927f66f6
+
+### =========================================================
+### 1. PLANS — public browse
+### =========================================================
+
+### 1a. List all active plans
+GET {{baseUrl}}/plans?activeOnly=true
+Accept: application/json
+
+### 1b. Filter by planType + billingInterval
+GET {{baseUrl}}/plans?planType=business&billingInterval=monthly&activeOnly=true
+Accept: application/json
+
+### 1c. Get plan by id (real plan id)
+GET {{baseUrl}}/plans/{{planId}}
+Accept: application/json
+
+### 1d. Get plan by code
+GET {{baseUrl}}/plans/code/BUSINESS_MONTHLY
+Accept: application/json
+
+### =========================================================
+### 2. ADS — public
+### =========================================================
+
+### 2a. Active ads for a campus + placement
+GET {{baseUrl}}/ads/active?campusId={{campusId}}&placement=home_banner
+Accept: application/json
+
+### 2b. Active ads — category_top
+GET {{baseUrl}}/ads/active?campusId={{campusId}}&placement=category_top
+Accept: application/json
+
+### 2c. Record an impression (real ad id)
+POST {{baseUrl}}/ads/{{adId}}/impression
+Accept: application/json
+
+### 2d. Record a click (real ad id)
+POST {{baseUrl}}/ads/{{adId}}/click
+Accept: application/json
+
+### =========================================================
+### 3. CHALLENGES — public
+### =========================================================
+
+### 3a. Open challenges for a campus
+GET {{baseUrl}}/challenges/campus/{{campusId}}/open
+Accept: application/json
+
+### 3b. Get a challenge by id (real challenge id)
+GET {{baseUrl}}/challenges/{{challengeId}}
+Accept: application/json
+
+### 3c. Entries for a challenge (real challenge id)
+GET {{baseUrl}}/entries/challenge/{{challengeId}}
+Accept: application/json
+
+### =========================================================
+### 4. CONTROL — protected routes should 401 when logged out
+### =========================================================
+
+### 4a. Create subscription (expect 401)
+POST {{baseUrl}}/subscriptions
+Content-Type: application/json
+
+{
+  "userId": "6610837e-50b5-4b38-9bf7-2746921a355a",
+  "planId": "{{planId}}",
+  "startTrial": true
+}
+
+### 4b. List my subscriptions (expect 401)
+GET {{baseUrl}}/subscriptions/me
+Accept: application/json
+
+### 4c. Create plan (expect 401 — admin only)
+POST {{baseUrl}}/plans
+Content-Type: application/json
+
+{
+  "code": "TEST_PLAN",
+  "name": "Test Plan",
+  "planType": "business",
+  "billingInterval": "monthly",
+  "priceKes": 1000
+}

@@ -1,0 +1,335 @@
+### =========================================================
+### KAMPOMARKET — MONETIZATION AUTHENTICATED TESTS
+### =========================================================
+### Base: /api/monetization
+### Run the login steps first so the cookie jar is set.
+### =========================================================
+
+@baseUrl = http://localhost:5000/api/monetization
+@authUrl = http://localhost:5000/api/auth
+
+# ── IDs (fill as you go) ─────────────────────────────────
+@campusId       = 11b20c5e-a18d-42d1-9985-e5b445f94eed
+@planId         = 2315e40c-67a0-4ae9-8ee5-c2e418879c6c
+@subscriptionId = 15cc407e-428a-473e-801a-e990faa74010
+@boostId        = 994b1d7f-8b0a-4c7d-af17-a1eeda1b4050
+@targetId       = d21bca06-d314-4e04-a31e-897870b01bb0
+@adId           = 347e64dd-7d38-4aa8-b5ad-7f069b33d2fd
+@broadcastId    = 7c5bb028-0963-434e-af34-b0c8ff9cc5ef
+@challengeId    = e597909f-f3ec-48e3-a688-e5654d48e1f7
+@entryId        = 623d5e71-9d4b-4939-a029-a87f927f66f6
+
+### =========================================================
+### 0. AUTHENTICATE
+### =========================================================
+
+### 0a. Business user
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "identifier": "programminggakenye@gmail.com",
+  "password": "Gakenye123#"
+}
+
+### 0b. Admin
+POST {{authUrl}}/login
+Content-Type: application/json
+
+{
+  "identifier": "admin@kampomarket.test",
+  "password": "ChangeMe123!"
+}
+
+### =========================================================
+### 1. SUBSCRIPTION PLANS — admin
+### =========================================================
+
+### 1a. Create plan
+POST {{baseUrl}}/plans
+Content-Type: application/json
+
+{
+  "code": "BUSINESS_MONTHLY",
+  "name": "Business Monthly",
+  "planType": "business",
+  "billingInterval": "monthly",
+  "priceKes": 1500,
+  "trialDays": 7,
+  "features": { "listings": 50, "boosts": 3 }
+}
+
+### 1b. Update plan
+PATCH {{baseUrl}}/plans/{{planId}}
+Content-Type: application/json
+
+{
+  "priceKes": 1800
+}
+
+### 1c. Deactivate plan
+DELETE {{baseUrl}}/plans/{{planId}}
+Accept: application/json
+
+### =========================================================
+### 2. SUBSCRIPTIONS — authenticated
+### =========================================================
+
+### 2a. Create subscription
+POST {{baseUrl}}/subscriptions
+Content-Type: application/json
+
+{
+  "userId": "6610837e-50b5-4b38-9bf7-2746921a355a",
+  "planId": "{{planId}}",
+  "startTrial": true
+}
+
+### 2b. My active subscription
+GET {{baseUrl}}/subscriptions/me
+Accept: application/json
+
+### 2c. My all subscriptions
+GET {{baseUrl}}/subscriptions/me/all
+Accept: application/json
+
+### 2d. Get subscription by id
+GET {{baseUrl}}/subscriptions/{{subscriptionId}}
+Accept: application/json
+
+### 2e. Renew
+POST {{baseUrl}}/subscriptions/{{subscriptionId}}/renew
+Content-Type: application/json
+
+{
+  "intervalDays": 30
+}
+
+### 2f. Cancel (at period end)
+POST {{baseUrl}}/subscriptions/{{subscriptionId}}/cancel
+Content-Type: application/json
+
+{
+  "atPeriodEnd": true
+}
+
+### 2g. ADMIN — mark past due
+POST {{baseUrl}}/subscriptions/{{subscriptionId}}/past-due
+Accept: application/json
+
+### 2h. ADMIN — expire
+POST {{baseUrl}}/subscriptions/{{subscriptionId}}/expire
+Accept: application/json
+
+### =========================================================
+### 3. BOOSTS — authenticated
+### =========================================================
+
+### 3a. Create boost
+POST {{baseUrl}}/boosts
+Content-Type: application/json
+
+{
+  "userId": "6610837e-50b5-4b38-9bf7-2746921a355a",
+  "targetType": "listing",
+  "targetId": "{{targetId}}",
+  "amountKes": 500
+}
+
+
+@businessId = 6610837e-50b5-4b38-9bf7-2746921a355a
+### 3b. My boosts
+GET {{baseUrl}}/boosts/me
+Accept: application/json
+
+### 3c. Get boost by id
+GET {{baseUrl}}/boosts/{{boostId}}
+Accept: application/json
+
+### 3d. Activate boost
+POST {{baseUrl}}/boosts/{{boostId}}/activate
+Content-Type: application/json
+
+{
+  "startsAt": "2026-12-14T00:00:00.000Z",
+  "endsAt": "2026-12-21T00:00:00.000Z"
+}
+
+### 3e. Cancel boost
+POST {{baseUrl}}/boosts/{{boostId}}/cancel
+Accept: application/json
+
+### 3f. ADMIN — list boosts by target
+GET {{baseUrl}}/boosts/target/listing/{{targetId}}
+Accept: application/json
+
+### 3g. ADMIN — expire ended boosts
+POST {{baseUrl}}/boosts/expire-ended
+Accept: application/json
+
+### =========================================================
+### 4. ADVERTISEMENTS — authenticated
+### =========================================================
+
+### 4a. Create ad
+POST {{baseUrl}}/ads
+Content-Type: application/json
+
+{
+  "advertiserId": "{{businessId}}",
+  "campusId": "{{campusId}}",
+  "title": "iPad Pro — Student Deal of the Week",
+  "imageUrl": "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=1200&h=400&fit=crop",
+  "targetUrl": "https://gakenye-ndiritu.co.ke",
+  "placement": "home_banner",
+  "startsAt": "2026-12-14T00:00:00.000Z",
+  "endsAt": "2026-12-28T00:00:00.000Z",
+  "amountKes": 5000
+}
+
+### 4b. List ads
+GET {{baseUrl}}/ads?campusId={{campusId}}&status=active
+Accept: application/json
+
+### 4c. Get ad by id
+GET {{baseUrl}}/ads/{{adId}}
+Accept: application/json
+
+### 4d. ADMIN — update ad status
+PATCH {{baseUrl}}/ads/{{adId}}/status
+Content-Type: application/json
+
+{
+  "status": "active"
+}
+
+### =========================================================
+### 5. CAMPUS BROADCASTS — authenticated
+### =========================================================
+
+### 5a. Create broadcast
+POST {{baseUrl}}/broadcasts
+Content-Type: application/json
+
+{
+  "senderId": "6610837e-50b5-4b38-9bf7-2746921a355a",
+  "campusId": "{{campusId}}",
+  "title": "End-of-Semester Market Day — Saturday 9AM",
+  "body": "Hey everyone! The End-of-Semester Market Day is this Saturday from 9AM to 4PM at the main campus grounds. Expect 40+ student sellers, food stalls, live music, and a raffle draw every hour. Sellers can still register until Friday noon. Bring a friend — see you there!",
+  "amountKes": 2500
+}
+
+### 5b. My broadcasts
+GET {{baseUrl}}/broadcasts/me
+Accept: application/json
+
+### 5c. Get broadcast by id
+GET {{baseUrl}}/broadcasts/{{broadcastId}}
+Accept: application/json
+
+### 5d. Schedule broadcast
+POST {{baseUrl}}/broadcasts/{{broadcastId}}/schedule
+Content-Type: application/json
+
+{
+  "scheduledAt": "2026-12-20T09:00:00.000Z"
+}
+
+### 5e. ADMIN — list by campus
+GET {{baseUrl}}/broadcasts/campus/{{campusId}}?status=scheduled
+Accept: application/json
+
+### 5f. ADMIN — mark sent
+POST {{baseUrl}}/broadcasts/{{broadcastId}}/sent
+Content-Type: application/json
+
+{
+  "recipientCount": 1200
+}
+
+### 5g. ADMIN — mark failed
+POST {{baseUrl}}/broadcasts/{{broadcastId}}/failed
+Accept: application/json
+
+### =========================================================
+### 6. SPONSORED CHALLENGES — authenticated
+### =========================================================
+
+### 6a. Create challenge
+POST {{baseUrl}}/challenges
+Content-Type: application/json
+
+{
+  "brandId": null,
+  "campusId": "{{campusId}}",
+  "title": "Campus Innovation Hackathon 2026",
+  "description": "Build a working prototype that solves a real problem on campus — think hostel booking, lost & found, food delivery, study groups, or campus events. Teams of 1–4 students. Submit a short video demo (max 3 minutes) plus a link to your GitHub repo. Judging is on originality, real-world usefulness, and technical execution. Open to all students registered at this campus.",
+  "prizeDescription": "1st place: KSh 50,000 + 6-month mentorship with a Nairobi tech partner. 2nd place: KSh 25,000. 3rd place: KSh 10,000. All finalists get a feature on the campus app and a certificate of participation.",
+  "startsAt": "2026-12-14T00:00:00.000Z",
+  "endsAt": "2026-12-28T00:00:00.000Z"
+}
+### 6b. List challenges
+GET {{baseUrl}}/challenges?campusId={{campusId}}
+Accept: application/json
+
+### 6c. ADMIN — update challenge status
+PATCH {{baseUrl}}/challenges/{{challengeId}}/status
+Content-Type: application/json
+
+{
+  "status": "open"
+}
+
+### 6d. ADMIN — judge
+POST {{baseUrl}}/challenges/{{challengeId}}/judge
+Accept: application/json
+
+### 6e. ADMIN — close
+POST {{baseUrl}}/challenges/{{challengeId}}/close
+Accept: application/json
+
+### =========================================================
+### 7. CHALLENGE ENTRIES — authenticated
+### =========================================================
+
+### 7a. Submit entry
+POST {{baseUrl}}/entries
+Content-Type: application/json
+
+{
+  "challengeId": "{{challengeId}}",
+  "userId": "6610837e-50b5-4b38-9bf7-2746921a355a",
+  "projectId": null,
+  "title": "CampusCrate — Smart Hostel Booking",
+  "description": "CampusCrate is a mobile-first hostel booking platform that lets students browse verified rooms, compare prices, and reserve a bed in under 2 minutes. Landlords get a simple dashboard to manage listings and confirm bookings. Built with React Native, Node.js, and Postgres. Demo video walks through the full flow: search → compare → reserve → confirmation.",
+  "mediaUrl": "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=1200&h=800&fit=crop"
+}
+
+### 7b. My entries
+GET {{baseUrl}}/entries/me
+Accept: application/json
+
+### 7c. Get entry by id
+GET {{baseUrl}}/entries/{{entryId}}
+Accept: application/json
+
+### 7d. ADMIN — update entry status
+PATCH {{baseUrl}}/entries/{{entryId}}/status
+Content-Type: application/json
+
+{
+  "status": "shortlisted",
+  "score": 85
+}
+
+### 7e. ADMIN — shortlist
+POST {{baseUrl}}/entries/{{entryId}}/shortlist
+Accept: application/json
+
+### 7f. ADMIN — mark winner
+POST {{baseUrl}}/entries/{{entryId}}/winner
+Content-Type: application/json
+
+{
+  "score": 99
+}

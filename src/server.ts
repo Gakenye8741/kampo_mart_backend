@@ -1,4 +1,3 @@
-
 // src/server.ts
 
 import express, { Application, Request, Response, NextFunction } from "express";
@@ -17,6 +16,7 @@ import verificationsRouter from "./modules/verifications/verifications.route";
 import globalSearchRouter from "./modules/global-search/global-search.route";
 import businessRouter from "./modules/businesses/business.routes";
 import reviewRouter from "./modules/reviews/review.routes";
+import monetizationRouter from "./modules/monetization/monetization.routes";
 
 
 
@@ -114,6 +114,7 @@ app.use("/api/businesses", businessRouter);
 
 app.use("/api/search", globalSearchRouter);
 app.use("/api/reviews", reviewRouter);
+app.use("/api/monetization", monetizationRouter);
 
 // ==========================================
 // 404 HANDLER
