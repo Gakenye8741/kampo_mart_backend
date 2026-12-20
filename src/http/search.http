@@ -123,7 +123,7 @@ Accept: application/json
 ### =========================================================
 ### 19. PRODUCTS — Filter by price range
 ### =========================================================
-GET {{searchUrl}}?search=shoes&types=product&minPriceKes=500&maxPriceKes=5000
+GET {{searchUrl}}?search=shoes&types=product&minPriceKes=500&maxPriceKes=500000
 Accept: application/json
 
 ### =========================================================
@@ -157,4 +157,20 @@ Accept: application/json
 ### 24. PRODUCTS — Search "book" (stationery / textbooks)
 ### =========================================================
 GET {{searchUrl}}?search=book&types=product&page=1&limit=20
+Accept: application/json
+
+### A. Products only — should return 3 laptops
+GET {{searchUrl}}?search=laptop&types=product&page=1&limit=20
+Accept: application/json
+
+### B. Products + Businesses — should return 3 products (business count 0, since no business is named "laptop")
+GET {{searchUrl}}?search=laptop&types=product,business&page=1&limit=20
+Accept: application/json
+
+### C. Search by the business name instead — should return 1 business
+GET {{searchUrl}}?search=gakenye&types=business&page=1&limit=20
+Accept: application/json
+
+### D. Products + campus filter — countrywide products should still show
+GET {{searchUrl}}?search=laptop&types=product&campusId=c07caa28-2257-4a06-bb4f-ba549a7ba052&page=1&limit=20
 Accept: application/json

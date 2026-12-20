@@ -1,7 +1,7 @@
 @verifUrl = http://localhost:5000/api/verifications
 @authUrl  = http://localhost:5000/api/auth
 
-@businessId = 06b8fd71-f6b4-41ed-a05e-167fcac3663a
+@businessId = 97a0a5a0-c322-411c-8320-4cd971882757
 
 ### 1. Sign in as the BUSINESS OWNER (the user who owns the business)
 POST {{authUrl}}/login
@@ -19,8 +19,9 @@ Content-Type: application/json
 
 {
   "type": "business",
-  "businessName": "Kampo Shop",
+  "businessName": "Gakenye Electronics",
   "idNumber": "12345678",
+  "businessId":"{{businessId}}",
   "documents": [
     {
       "documentType": "business_permit",
@@ -33,7 +34,7 @@ Content-Type: application/json
   ]
 }
 ### 3. Save the new verification id
-@verificationId = {{createVerification.response.body.data.verification.id}}
+@verificationId = d31d4768-c084-4446-8045-e91d341f80cd
 
 ### 4. Sign in as ADMIN
 POST {{authUrl}}/login

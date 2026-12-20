@@ -36,6 +36,14 @@ export const verificationStatusSchema = z.enum(
 
 /* ---------------------- Text fields ---------------------- */
 
+/**
+ * The business being verified (business verification only).
+ * Ownership is checked in the service, never trusted from the client.
+ */
+const businessIdSchema = z
+  .string()
+  .uuid("Business ID must be a valid UUID");
+
 const businessNameSchema = z
   .string()
   .trim()
@@ -132,15 +140,27 @@ const sortOrderSchema = z.enum(["asc", "desc"]);
  * - status, reviewedById, reviewedAt, rejectionReason and expiresAt
  *   are server-controlled.
  * - At least one document must be attached.
+ * - businessId is required when type is "business" so the request is
+ *   tied to one specific business (a user can own several).
  */
 export const createVerificationValidator = z
   .object({
     type: verificationTypeSchema,
+    businessId: businessIdSchema.optional(),
     businessName: businessNameSchema,
     idNumber: idNumberSchema,
     documents: verificationDocumentsArraySchema,
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.type === "business" && !data.businessId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["businessId"],
+        message: "businessId is required for business verification",
+      });
+    }
+  });
 
 /* =========================================================
    VERIFICATION — REVIEW (ADMIN)
