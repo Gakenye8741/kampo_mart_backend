@@ -333,8 +333,14 @@ Content-Type: application/json
   "amountKes": 1800
 }
 
+
 ### 4j. List ads (active on campus)
 GET {{baseUrl}}/ads?campusId={{campusId}}&status=active
+Accept: application/json
+
+
+### 4j. List all ads
+GET {{baseUrl}}/ads
 Accept: application/json
 
 ### 4k. Get ad by id
@@ -342,7 +348,7 @@ GET {{baseUrl}}/ads/016ba2c6-144f-46f8-a251-b63a705c10c8
 Accept: application/json
 
 ### 4l. ADMIN — update ad status
-PATCH {{baseUrl}}/ads/{{adId8}}/status
+PATCH {{baseUrl}}/ads/966ea218-389d-4a33-8e7b-f6ac52b03ee3/status
 Content-Type: application/json
 
 {

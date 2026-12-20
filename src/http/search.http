@@ -9,7 +9,7 @@
 @campusId = c07caa28-2257-4a06-bb4f-ba549a7ba052
 
 ### =========================================================
-### 1. SEARCH EVERYTHING (all 10 types)
+### 1. SEARCH EVERYTHING (all 11 types — includes products)
 ### =========================================================
 GET {{searchUrl}}?search=iphone&page=1&limit=20
 Accept: application/json
@@ -97,4 +97,64 @@ Accept: application/json
 ### 15. NEGATIVE TESTS — Search with 1 character
 ### =========================================================
 GET {{searchUrl}}?search=b&page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 16. PRODUCTS — Search products only
+### =========================================================
+# Returns only business products (from POST /api/businesses/:id/products)
+GET {{searchUrl}}?search=laptop&types=product&page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 17. PRODUCTS — Products + Businesses together
+### =========================================================
+# Useful when you want to see both the product and the shop selling it
+GET {{searchUrl}}?search=laptop&types=product,business&page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 18. PRODUCTS — Filter by campus (matches campus + countrywide)
+### =========================================================
+# Products from businesses on this campus OR countrywide businesses
+GET {{searchUrl}}?search=food&types=product&campusId={{campusId}}&page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 19. PRODUCTS — Filter by price range
+### =========================================================
+GET {{searchUrl}}?search=shoes&types=product&minPriceKes=500&maxPriceKes=5000
+Accept: application/json
+
+### =========================================================
+### 20. PRODUCTS — Only from verified businesses
+### =========================================================
+GET {{searchUrl}}?search=electronics&types=product&verifiedOnly=true
+Accept: application/json
+
+### =========================================================
+### 21. PRODUCTS — Filter by category
+### =========================================================
+# Use a real business category id (GET /api/businesses/categories)
+@categoryId = 00000000-0000-0000-0000-000000000000
+
+GET {{searchUrl}}?search=shirt&types=product&categoryId={{categoryId}}
+Accept: application/json
+
+### =========================================================
+### 22. PRODUCTS — Search "phone" (likely many product hits)
+### =========================================================
+GET {{searchUrl}}?search=phone&page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 23. PRODUCTS — Search "rice" (common food product)
+### =========================================================
+GET {{searchUrl}}?search=rice&types=product&page=1&limit=20
+Accept: application/json
+
+### =========================================================
+### 24. PRODUCTS — Search "book" (stationery / textbooks)
+### =========================================================
+GET {{searchUrl}}?search=book&types=product&page=1&limit=20
 Accept: application/json

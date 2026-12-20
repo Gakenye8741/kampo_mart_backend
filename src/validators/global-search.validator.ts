@@ -4,6 +4,7 @@ import { z } from "zod";
 const searchTypeSchema = z.enum([
   "service", "provider", "listing", "hostel", "project",
   "opportunity", "event", "brand_deal", "business", "user",
+  "product",
 ]);
 
 export const globalSearchQueryValidator = z.object({

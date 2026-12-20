@@ -10,6 +10,8 @@ import {
   events,
   brandDeals,
   businesses,
+  businessProducts,
+  businessProductImages,
   users,
   serviceImages,
   listingImages,
@@ -26,7 +28,8 @@ import {
 
 export type GlobalSearchType =
   | "service" | "provider" | "listing" | "hostel" | "project"
-  | "opportunity" | "event" | "brand_deal" | "business" | "user";
+  | "opportunity" | "event" | "brand_deal" | "business" | "user"
+  | "product";
 
 export interface GlobalSearchFilters {
   search: string;
@@ -486,6 +489,86 @@ const searchBusinesses = async (term: string, filters: GlobalSearchFilters) => {
     }));
 };
 
+/* =========================================================
+   NEW — BUSINESS PRODUCTS
+   ========================================================= */
+
+const searchProducts = async (term: string, filters: GlobalSearchFilters) => {
+  const p = pattern(term);
+  const conditions: SQL[] = [
+    eq(businessProducts.isActive, true),
+    isNull(businessProducts.deletedAt),
+    or(
+      ilike(businessProducts.title, p),
+      ilike(businessProducts.description, p)
+    ) as SQL,
+  ];
+
+  if (filters.categoryId) conditions.push(eq(businessProducts.categoryId, filters.categoryId));
+  if (filters.minPriceKes !== undefined) {
+    conditions.push(sql`${businessProducts.priceKes} >= ${filters.minPriceKes}` as SQL);
+  }
+  if (filters.maxPriceKes !== undefined) {
+    conditions.push(sql`${businessProducts.priceKes} <= ${filters.maxPriceKes}` as SQL);
+  }
+
+  const rows = await db.query.businessProducts.findMany({
+    where: and(...conditions),
+    limit: 50,
+    orderBy: [desc(businessProducts.createdAt)],
+    with: {
+      business: {
+        columns: {
+          id: true,
+          name: true,
+          slug: true,
+          logoUrl: true,
+          isVerified: true,
+          categoryId: true,
+          primaryCampusId: true,
+          scope: true,
+          status: true,
+          deletedAt: true,
+        },
+        with: {
+          category: { columns: { id: true, name: true, slug: true } },
+        },
+      },
+      images: {
+        limit: 1,
+        orderBy: [desc(businessProductImages.isCover)],
+      },
+    },
+  });
+
+  return rows
+    // Only products from active, non-deleted businesses
+    .filter((r) => r.business && r.business.status === "active" && !r.business.deletedAt)
+    // Campus filter: match business's campus OR countrywide businesses
+    .filter((r) => {
+      if (!filters.campusId) return true;
+      const b = r.business!;
+      return b.scope === "countrywide" || b.primaryCampusId === filters.campusId;
+    })
+    // verifiedOnly applies to the owning business
+    .filter((r) => !filters.verifiedOnly || r.business?.isVerified)
+    .map((r) => ({
+      id: r.id,
+      type: "product" as const,
+      title: r.title,
+      subtitle: r.business?.name ?? null,
+      imageUrl: r.coverImageUrl ?? r.images?.[0]?.url ?? null,
+      priceKes: r.priceKes,
+      priceUnit: null,
+      rating: null,
+      ratingCount: 0,
+      isVerified: r.business?.isVerified ?? false,
+      campusId: r.business?.primaryCampusId ?? null,
+      createdAt: r.createdAt.toISOString(),
+      raw: r as unknown as Record<string, unknown>,
+    }));
+};
+
 const searchUsers = async (term: string, filters: GlobalSearchFilters) => {
   const p = pattern(term);
   const conditions: SQL[] = [
@@ -544,11 +627,13 @@ const SEARCHERS: Record<
   brand_deal: searchBrandDeals,
   business: searchBusinesses,
   user: searchUsers,
+  product: searchProducts,
 };
 
 const ALL_TYPES: GlobalSearchType[] = [
   "service", "provider", "listing", "hostel", "project",
   "opportunity", "event", "brand_deal", "business", "user",
+  "product",
 ];
 
 export const globalSearchService = async (

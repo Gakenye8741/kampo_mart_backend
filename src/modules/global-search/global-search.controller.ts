@@ -24,8 +24,10 @@ export const globalSearch: RequestHandler = async (req, res) => {
   } catch (error: any) {
     console.error("Global search error:", error);
 
-    if (error.message.includes("required")) {
-      return sendError(res, 400, error.message);
+    const message: string = typeof error?.message === "string" ? error.message : "";
+
+    if (message.toLowerCase().includes("required")) {
+      return sendError(res, 400, message);
     }
 
     return sendError(res, 500, "Something went wrong while searching. Please try again.");
