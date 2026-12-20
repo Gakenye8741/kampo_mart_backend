@@ -96,6 +96,11 @@ export const boostTargetTypeEnum = pgEnum("boost_target_type", ["listing", "serv
 export const boostStatusEnum = pgEnum("boost_status", ["pending", "active", "expired", "cancelled"]);
 export const adPlacementEnum = pgEnum("ad_placement", ["home_banner", "category_top", "sidebar"]);
 export const adStatusEnum = pgEnum("ad_status", ["draft", "pending", "active", "paused", "expired"]);
+export const adScopeEnum = pgEnum("ad_scope", [
+  "campus",        // one campus
+  "multi_campus",  // several campuses
+  "national",      // every campus
+]);
 
 /* ---------- 1.17 Broadcasts & sponsored challenges ---------- */
 export const broadcastStatusEnum = pgEnum("broadcast_status", ["draft", "scheduled", "sending", "sent", "failed"]);
@@ -1166,9 +1171,20 @@ export const advertisements = pgTable(
     advertiserId: uuid("advertiser_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+
+    // one-campus ads use this; national / multi-campus ads leave it null
     campusId: uuid("campus_id").references(() => campuses.id, {
       onDelete: "set null",
     }),
+
+    // NEW
+    scope: adScopeEnum("scope").default("campus").notNull(),
+    // NEW — used when scope = "multi_campus"
+    campusIds: uuid("campus_ids")
+      .array()
+      .default(sql`'{}'::uuid[]`)
+      .notNull(),
+
     title: varchar("title", { length: 255 }).notNull(),
     imageUrl: text("image_url").notNull(),
     targetUrl: text("target_url"),
@@ -1185,7 +1201,16 @@ export const advertisements = pgTable(
       .notNull()
       .$onUpdate(() => new Date()),
   },
-  (table) => [index("advertisements_campus_status_idx").on(table.campusId, table.status)]
+  (table) => [
+    index("advertisements_campus_status_idx").on(table.campusId, table.status),
+    // NEW
+    index("advertisements_scope_status_idx").on(table.scope, table.status),
+    index("advertisements_campus_ids_gin_idx").using("gin", table.campusIds),
+    check(
+      "advertisements_multi_campus_check",
+      sql`${table.scope} <> 'multi_campus' OR cardinality(${table.campusIds}) >= 2`
+    ),
+  ]
 );
 
 export const campusBroadcasts = pgTable(

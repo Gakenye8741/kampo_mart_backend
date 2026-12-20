@@ -69,6 +69,11 @@ export const AD_STATUSES = [
   "paused",
   "expired",
 ] as const;
+// Who can see an ad:
+//   campus       -> one campus      (campusId)
+//   multi_campus -> two or more     (campusIds)
+//   national     -> every campus
+export const AD_SCOPES = ["campus", "multi_campus", "national"] as const;
 
 export const BROADCAST_STATUSES = [
   "draft",
@@ -187,17 +192,64 @@ export const activateBoostValidator = z
    4. ADVERTISEMENTS
    ========================================================= */
 
+const adTitle = z
+  .string({ error: "Title is required" })
+  .trim()
+  .min(2, "Title must be at least 2 characters")
+  .max(255, "Title cannot exceed 255 characters");
+
+const adImageUrl = z.string().url("Image URL must be a valid URL");
+const adTargetUrl = z.string().url("Target URL must be a valid URL");
+
+// de-duplicated list of campus ids
+const adCampusIds = z
+  .array(uuid, { error: "Campuses must be a list" })
+  .max(200, "Too many campuses selected")
+  .transform((ids) => Array.from(new Set(ids)));
+
+type AdTargetingFields = {
+  scope?: (typeof AD_SCOPES)[number];
+  campusId?: string | null;
+  campusIds?: string[] | null;
+};
+
+/** Checks that the targeting fields match the chosen scope. */
+const addTargetingIssues = (
+  v: AdTargetingFields,
+  ctx: { addIssue: (issue: any) => void }
+) => {
+  if (v.scope === "campus" && !v.campusId)
+    ctx.addIssue({
+      code: "custom",
+      path: ["campusId"],
+      message: "Choose the campus for this ad",
+    });
+
+  if (v.scope === "multi_campus" && (v.campusIds?.length ?? 0) < 2)
+    ctx.addIssue({
+      code: "custom",
+      path: ["campusIds"],
+      message: "Choose at least two campuses",
+    });
+};
+
+const hasAtLeastOneField = (v: object) => Object.keys(v).length > 0;
+
+const datesInOrder = (v: { startsAt?: Date; endsAt?: Date }) =>
+  !v.startsAt || !v.endsAt || v.endsAt > v.startsAt;
+
 export const createAdvertisementValidator = z
   .object({
     advertiserId: uuid,
+    scope: z
+      .enum(AD_SCOPES, { error: "Invalid ad scope" })
+      .optional()
+      .default("campus"),
     campusId: uuid.optional().nullable(),
-    title: z
-      .string({ error: "Title is required" })
-      .trim()
-      .min(2, "Title must be at least 2 characters")
-      .max(255, "Title cannot exceed 255 characters"),
-    imageUrl: z.string().url("Image URL must be a valid URL"),
-    targetUrl: z.string().url("Target URL must be a valid URL").optional().nullable(),
+    campusIds: adCampusIds.optional().nullable(),
+    title: adTitle,
+    imageUrl: adImageUrl,
+    targetUrl: adTargetUrl.optional().nullable(),
     placement: z.enum(AD_PLACEMENTS).optional().default("home_banner"),
     ...dateRange,
     amountKes: kes,
@@ -206,7 +258,53 @@ export const createAdvertisementValidator = z
   .refine((v) => v.endsAt > v.startsAt, {
     message: "End date must be after start date",
     path: ["endsAt"],
-  });
+  })
+  .superRefine(addTargetingIssues);
+
+// Fields an owner may change on their own ad. The price (amountKes), status
+// and advertiser can never be changed here.
+const ownAdEditableShape = {
+  title: adTitle.optional(),
+  imageUrl: adImageUrl.optional(),
+  targetUrl: adTargetUrl.nullable().optional(),
+  startsAt: isoDate.optional(),
+  endsAt: isoDate.optional(),
+  scope: z.enum(AD_SCOPES, { error: "Invalid ad scope" }).optional(),
+  campusId: uuid.nullable().optional(),
+  campusIds: adCampusIds.nullable().optional(),
+};
+
+// Owner: PATCH /ads/:id
+// When changing the scope, send the matching campus fields too.
+export const updateOwnAdvertisementValidator = z
+  .object(ownAdEditableShape)
+  .strict()
+  .refine(hasAtLeastOneField, {
+    message: "Provide at least one field to update",
+  })
+  .refine(datesInOrder, {
+    message: "End date must be after start date",
+    path: ["endsAt"],
+  })
+  .superRefine(addTargetingIssues);
+
+// Admin: PATCH /ads/:id (any field, including price, placement and status)
+export const updateAdvertisementValidator = z
+  .object({
+    ...ownAdEditableShape,
+    placement: z.enum(AD_PLACEMENTS, { error: "Invalid placement" }).optional(),
+    status: z.enum(AD_STATUSES, { error: "Invalid ad status" }).optional(),
+    amountKes: kes.optional(),
+  })
+  .strict()
+  .refine(hasAtLeastOneField, {
+    message: "Provide at least one field to update",
+  })
+  .refine(datesInOrder, {
+    message: "End date must be after start date",
+    path: ["endsAt"],
+  })
+  .superRefine(addTargetingIssues);
 
 export const updateAdvertisementStatusValidator = z
   .object({
@@ -347,8 +445,15 @@ export const listSubscriptionPlansValidator = z
 export const listAdvertisementsValidator = z
   .object({
     advertiserId: uuid.optional(),
-    campusId: uuid.optional(),
+    campusId: uuid.optional(), // matches that campus's ads, several-campus ads and national ads
     placement: z.enum(AD_PLACEMENTS).optional(),
+    status: z.enum(AD_STATUSES).optional(),
+  })
+  .strict();
+
+// GET /ads/me
+export const listMyAdvertisementsValidator = z
+  .object({
     status: z.enum(AD_STATUSES).optional(),
   })
   .strict();
@@ -395,6 +500,14 @@ export type TActivateBoost = z.infer<typeof activateBoostValidator>;
 /* ---- 4. Advertisements ---- */
 export type TCreateAdvertisement = z.infer<
   typeof createAdvertisementValidator
+>;
+export type AdScope = (typeof AD_SCOPES)[number];
+export type TUpdateOwnAdvertisement = z.infer<
+  typeof updateOwnAdvertisementValidator
+>;
+export type TUpdateAdvertisement = z.infer<typeof updateAdvertisementValidator>;
+export type TListMyAdvertisements = z.infer<
+  typeof listMyAdvertisementsValidator
 >;
 export type TUpdateAdvertisementStatus = z.infer<
   typeof updateAdvertisementStatusValidator

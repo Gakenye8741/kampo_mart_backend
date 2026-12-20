@@ -25,11 +25,18 @@ import {
   expireEndedBoostsService,
   createAdvertisementService,
   getAdvertisementByIdService,
+  getAdvertisementWithTargetingService,
   listAdvertisementsService,
+  listMyAdvertisementsService,
+  updateOwnAdvertisementService,
+  updateAdvertisementService,
+  cancelOwnAdvertisementService,
   updateAdvertisementStatusService,
   recordAdImpressionService,
   recordAdClickService,
   getActiveAdsForCampusService,
+  getAdvertiserStatsService,
+  expireEndedAdvertisementsService,
   createBroadcastService,
   getBroadcastByIdService,
   listBroadcastsByCampusService,
@@ -62,9 +69,12 @@ import {
   createBoostValidator,
   activateBoostValidator,
   createAdvertisementValidator,
+  updateOwnAdvertisementValidator,
+  updateAdvertisementValidator,
   updateAdvertisementStatusValidator,
   getActiveAdsForCampusValidator,
   listAdvertisementsValidator,
+  listMyAdvertisementsValidator,
   createBroadcastValidator,
   scheduleBroadcastValidator,
   markBroadcastSentValidator,
@@ -448,6 +458,24 @@ export const getAdvertisementById: RequestHandler = async (req, res) => {
   }
 };
 
+/** Ad + advertiser + targeted campuses (for admin review screens). */
+export const getAdvertisementWithTargeting: RequestHandler = async (
+  req,
+  res
+) => {
+  try {
+    const advertisement = await getAdvertisementWithTargetingService(
+      param(req.params.id)
+    );
+    return void res.status(200).json({
+      message: "Advertisement with targeting fetched.",
+      advertisement,
+    });
+  } catch (err) {
+    return sendError(res, err);
+  }
+};
+
 export const listAdvertisements: RequestHandler = async (req, res) => {
   try {
     const parsed = listAdvertisementsValidator.safeParse(req.query);
@@ -458,6 +486,90 @@ export const listAdvertisements: RequestHandler = async (req, res) => {
       message: "Advertisements fetched.",
       count: advertisements.length,
       advertisements,
+    });
+  } catch (err) {
+    return sendError(res, err);
+  }
+};
+
+/** GET /ads/me — the authenticated advertiser's own ads, every status. */
+export const listMyAdvertisements: RequestHandler = async (req, res) => {
+  try {
+    const authUser = (req as any).user;
+    if (!authUser) return void res.status(401).json({ error: "Not authenticated." });
+
+    const parsed = listMyAdvertisementsValidator.safeParse(req.query);
+    if (!parsed.success) return badRequest(res, parsed.error.issues);
+
+    const advertisements = await listMyAdvertisementsService(
+      authUser.id,
+      parsed.data
+    );
+    return void res.status(200).json({
+      message: "Advertisements fetched.",
+      count: advertisements.length,
+      advertisements,
+    });
+  } catch (err) {
+    return sendError(res, err);
+  }
+};
+
+/** PATCH /ads/:id — owner edits their own ad. */
+export const updateOwnAdvertisement: RequestHandler = async (req, res) => {
+  try {
+    const authUser = (req as any).user;
+    if (!authUser) return void res.status(401).json({ error: "Not authenticated." });
+
+    const parsed = updateOwnAdvertisementValidator.safeParse(req.body);
+    if (!parsed.success) return badRequest(res, parsed.error.issues);
+
+    const advertisement = await updateOwnAdvertisementService(
+      param(req.params.id),
+      authUser.id,
+      parsed.data
+    );
+    return void res.status(200).json({
+      message: "Advertisement updated.",
+      advertisement,
+    });
+  } catch (err) {
+    return sendError(res, err);
+  }
+};
+
+/** PATCH /ads/:id/admin — admin edits any field of any ad. */
+export const updateAdvertisement: RequestHandler = async (req, res) => {
+  try {
+    const parsed = updateAdvertisementValidator.safeParse(req.body);
+    if (!parsed.success) return badRequest(res, parsed.error.issues);
+
+    const advertisement = await updateAdvertisementService(
+      param(req.params.id),
+      parsed.data
+    );
+    return void res.status(200).json({
+      message: "Advertisement updated.",
+      advertisement,
+    });
+  } catch (err) {
+    return sendError(res, err);
+  }
+};
+
+/** DELETE /ads/:id — owner cancels their own ad. */
+export const cancelOwnAdvertisement: RequestHandler = async (req, res) => {
+  try {
+    const authUser = (req as any).user;
+    if (!authUser) return void res.status(401).json({ error: "Not authenticated." });
+
+    const advertisement = await cancelOwnAdvertisementService(
+      param(req.params.id),
+      authUser.id
+    );
+    return void res.status(200).json({
+      message: "Advertisement cancelled.",
+      advertisement,
     });
   } catch (err) {
     return sendError(res, err);
@@ -513,6 +625,35 @@ export const getActiveAdsForCampus: RequestHandler = async (req, res) => {
       message: "Active ads fetched.",
       count: ads.length,
       ads,
+    });
+  } catch (err) {
+    return sendError(res, err);
+  }
+};
+
+/** GET /ads/me/stats — totals for the owner's dashboard. */
+export const getAdvertiserStats: RequestHandler = async (req, res) => {
+  try {
+    const authUser = (req as any).user;
+    if (!authUser) return void res.status(401).json({ error: "Not authenticated." });
+
+    const stats = await getAdvertiserStatsService(authUser.id);
+    return void res.status(200).json({
+      message: "Advertiser stats fetched.",
+      stats,
+    });
+  } catch (err) {
+    return sendError(res, err);
+  }
+};
+
+/** Cron: mark active ads whose end date has passed as expired. */
+export const expireEndedAdvertisements: RequestHandler = async (_req, res) => {
+  try {
+    const count = await expireEndedAdvertisementsService();
+    return void res.status(200).json({
+      message: `Expired ${count} advertisement(s).`,
+      count,
     });
   } catch (err) {
     return sendError(res, err);

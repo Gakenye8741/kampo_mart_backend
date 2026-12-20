@@ -31,11 +31,18 @@ import {
   // 4. Advertisements
   createAdvertisement,
   getAdvertisementById,
+  getAdvertisementWithTargeting,
   listAdvertisements,
+  listMyAdvertisements,
+  updateOwnAdvertisement,
+  updateAdvertisement,
+  cancelOwnAdvertisement,
   updateAdvertisementStatus,
   recordAdImpression,
   recordAdClick,
   getActiveAdsForCampus,
+  getAdvertiserStats,
+  expireEndedAdvertisements,
 
   // 5. Campus broadcasts
   createBroadcast,
@@ -134,10 +141,17 @@ monetizationRouter.get("/boosts/:id", requireAuth, getBoostById);
 monetizationRouter.post("/boosts/:id/activate", requireAuth, activateBoost);
 monetizationRouter.post("/boosts/:id/cancel", requireAuth, cancelBoost);
 
-/* ---- Advertisements ---- */
+/* ---- Advertisements (owner) ---- */
 monetizationRouter.post("/ads", requireAuth, createAdvertisement);
 monetizationRouter.get("/ads", requireAuth, listAdvertisements);
+
+// Owner's own ads + stats (must come BEFORE "/ads/:id")
+monetizationRouter.get("/ads/me", requireAuth, listMyAdvertisements);
+monetizationRouter.get("/ads/me/stats", requireAuth, getAdvertiserStats);
+
 monetizationRouter.get("/ads/:id", requireAuth, getAdvertisementById);
+monetizationRouter.patch("/ads/:id", requireAuth, updateOwnAdvertisement);
+monetizationRouter.delete("/ads/:id", requireAuth, cancelOwnAdvertisement);
 
 /* ---- Broadcasts ---- */
 monetizationRouter.post("/broadcasts", requireAuth, createBroadcast);
@@ -227,11 +241,32 @@ monetizationRouter.post(
 );
 
 /* ---- Advertisement admin ops ---- */
+// Ad + advertiser + targeted campuses (admin review screen)
+monetizationRouter.get(
+  "/ads/:id/targeting",
+  requireAuth,
+  requireRole("admin"),
+  getAdvertisementWithTargeting
+);
+// Admin edits any field of any ad (price, placement, status, targeting, dates)
+monetizationRouter.patch(
+  "/ads/:id/admin",
+  requireAuth,
+  requireRole("admin"),
+  updateAdvertisement
+);
 monetizationRouter.patch(
   "/ads/:id/status",
   requireAuth,
   requireRole("admin"),
   updateAdvertisementStatus
+);
+// Cron: expire ads past their end date
+monetizationRouter.post(
+  "/ads/expire-ended",
+  requireAuth,
+  requireRole("admin"),
+  expireEndedAdvertisements
 );
 
 /* ---- Broadcast admin ops ---- */

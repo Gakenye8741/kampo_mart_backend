@@ -9,14 +9,32 @@
 @authUrl = http://localhost:5000/api/auth
 
 # ── IDs (fill as you go) ─────────────────────────────────
-@campusId       = 11b20c5e-a18d-42d1-9985-e5b445f94eed
+# Campuses from GET /api/campuses (response: 9 active campuses)
+#   Egerton       3366cd94-c6cf-49a9-accc-57042a821300
+#   JKUAT         110d2782-8b93-40b9-be86-93bd3248bb3e
+#   Kenyatta      888e214f-a052-4fb1-a2b2-2329188d8361
+#   Laikipia      c07caa28-2257-4a06-bb4f-ba549a7ba052
+#   Maseno        f51307eb-30bf-4690-b126-040c42a82fd5
+#   Moi           ec325da1-9d4b-43a4-a2e9-88e05b070d83
+#   Strathmore    76a46ddc-23ff-426e-8f5c-10ea2037cc6c
+#   TUK           714d5917-da32-45a1-bb46-45abfdd6e239
+#   UoN           11b20c5e-a18d-42d1-9985-e5b445f94eed
+@campusId       = c07caa28-2257-4a06-bb4f-ba549a7ba052
+
 @planId         = 2315e40c-67a0-4ae9-8ee5-c2e418879c6c
 @subscriptionId = 15cc407e-428a-473e-801a-e990faa74010
 @boostId        = 994b1d7f-8b0a-4c7d-af17-a1eeda1b4050
 @targetId       = d21bca06-d314-4e04-a31e-897870b01bb0
-@adId           = 347e64dd-7d38-4aa8-b5ad-7f069b33d2fd
+@adId           = a3df9b5d-a66c-4804-852d-3b9fbc74eb57
+@adId2          = 58e796b7-fb20-4e2c-b9cc-c993d917e2c6
+@adId3          = 2d9e4703-d54d-4f29-8ca7-7b0275534007
+@adId4          = 7d06f67d-ffec-45c3-82f8-333081bae5b8
+@adId5          = 73edb89f-3e6e-461b-8998-846660bf2f6e
+@adId6          = 339fbfa0-a85d-410a-8566-36945e78c4de
+@adId7          = 071fb3f9-c57d-4931-b746-79c6f3beb642
+@adId8          = befb5b88-defd-4d6e-b596-d3c0e07164a4
 @broadcastId    = 7c5bb028-0963-434e-af34-b0c8ff9cc5ef
-@challengeId    = e597909f-f3ec-48e3-a688-e5654d48e1f7
+@challengeId    = 595d44a6-f180-4578-89f0-0af1fe03e605
 @entryId        = 623d5e71-9d4b-4939-a029-a87f927f66f6
 
 ### =========================================================
@@ -125,19 +143,19 @@ Accept: application/json
 ### 3. BOOSTS — authenticated
 ### =========================================================
 
+@businessId = 6610837e-50b5-4b38-9bf7-2746921a355a
+
 ### 3a. Create boost
 POST {{baseUrl}}/boosts
 Content-Type: application/json
 
 {
-  "userId": "6610837e-50b5-4b38-9bf7-2746921a355a",
+  "userId": "{{businessId}}",
   "targetType": "listing",
   "targetId": "{{targetId}}",
   "amountKes": 500
 }
 
-
-@businessId = 6610837e-50b5-4b38-9bf7-2746921a355a
 ### 3b. My boosts
 GET {{baseUrl}}/boosts/me
 Accept: application/json
@@ -171,7 +189,7 @@ Accept: application/json
 ### 4. ADVERTISEMENTS — authenticated
 ### =========================================================
 
-### 4a. Create ad
+### 4a. Create ad — iPad Pro
 POST {{baseUrl}}/ads
 Content-Type: application/json
 
@@ -187,16 +205,144 @@ Content-Type: application/json
   "amountKes": 5000
 }
 
-### 4b. List ads
+### 4b. Create ad — Campus Fashion Promotion
+POST {{baseUrl}}/ads
+Content-Type: application/json
+
+{
+  "advertiserId": "{{businessId}}",
+  "campusId": "{{campusId}}",
+  "title": "Campus Fashion Hub — Fresh Fits, Student Prices!",
+  "imageUrl": "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1200&h=400&fit=crop",
+  "targetUrl": "https://gakenye-ndiritu.co.ke",
+  "placement": "home_banner",
+  "startsAt": "2026-12-20T00:00:00.000Z",
+  "endsAt": "2027-01-05T00:00:00.000Z",
+  "amountKes": 3500
+}
+
+### 4c. Create ad — Campus Food Delivery
+POST {{baseUrl}}/ads
+Content-Type: application/json
+
+{
+  "advertiserId": "{{businessId}}",
+  "campusId": "{{campusId}}",
+  "title": "Hungry on Campus? Get Your Favourite Meals Delivered!",
+  "imageUrl": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1200&h=400&fit=crop",
+  "targetUrl": "https://gakenye-ndiritu.co.ke",
+  "placement": "home_banner",
+  "startsAt": "2026-12-22T00:00:00.000Z",
+  "endsAt": "2027-01-05T00:00:00.000Z",
+  "amountKes": 3000
+}
+
+### 4d. Create ad — Electronics & Gadgets
+POST {{baseUrl}}/ads
+Content-Type: application/json
+
+{
+  "advertiserId": "{{businessId}}",
+  "campusId": "{{campusId}}",
+  "title": "Upgrade Your Tech! Student-Friendly Gadget Deals",
+  "imageUrl": "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=1200&h=400&fit=crop",
+  "targetUrl": "https://gakenye-ndiritu.co.ke",
+  "placement": "home_banner",
+  "startsAt": "2026-12-24T00:00:00.000Z",
+  "endsAt": "2027-01-10T00:00:00.000Z",
+  "amountKes": 4500
+}
+
+### 4e. Create ad — Beauty & Personal Care
+POST {{baseUrl}}/ads
+Content-Type: application/json
+
+{
+  "advertiserId": "{{businessId}}",
+  "campusId": "{{campusId}}",
+  "title": "Look Good, Feel Good — Campus Beauty Offers!",
+  "imageUrl": "https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=1200&h=400&fit=crop",
+  "targetUrl": "https://gakenye-ndiritu.co.ke",
+  "placement": "home_banner",
+  "startsAt": "2026-12-26T00:00:00.000Z",
+  "endsAt": "2027-01-12T00:00:00.000Z",
+  "amountKes": 2500
+}
+
+### 4f. Create ad — Hostel Vacancies
+POST {{baseUrl}}/ads
+Content-Type: application/json
+
+{
+  "advertiserId": "{{businessId}}",
+  "campusId": "{{campusId}}",
+  "title": "Hostel Vacancies Near Campus — Book Before They Fill Up!",
+  "imageUrl": "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=1200&h=400&fit=crop",
+  "targetUrl": "https://gakenye-ndiritu.co.ke",
+  "placement": "home_banner",
+  "startsAt": "2026-12-19T00:00:00.000Z",
+  "endsAt": "2027-01-15T00:00:00.000Z",
+  "amountKes": 3000
+}
+
+### 4g. Create ad — Hot Meals
+POST {{baseUrl}}/ads
+Content-Type: application/json
+
+{
+  "advertiserId": "{{businessId}}",
+  "campusId": "{{campusId}}",
+  "title": "Hot Meals, Student Prices — Order Campus Eats Today!",
+  "imageUrl": "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1200&h=400&fit=crop",
+  "targetUrl": "https://gakenye-ndiritu.co.ke",
+  "placement": "home_banner",
+  "startsAt": "2026-12-19T00:00:00.000Z",
+  "endsAt": "2027-01-10T00:00:00.000Z",
+  "amountKes": 2000
+}
+
+### 4h. Create ad — Textbooks & Stationery
+POST {{baseUrl}}/ads
+Content-Type: application/json
+
+{
+  "advertiserId": "{{businessId}}",
+  "campusId": "{{campusId}}",
+  "title": "New Semester, New Books — Save 20% on Textbooks & Stationery!",
+  "imageUrl": "https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=1200&h=400&fit=crop",
+  "targetUrl": "https://gakenye-ndiritu.co.ke",
+  "placement": "home_banner",
+  "startsAt": "2026-12-19T00:00:00.000Z",
+  "endsAt": "2027-01-20T00:00:00.000Z",
+  "amountKes": 2500
+}
+
+### 4i. Create ad — Cyber Services
+POST {{baseUrl}}/ads
+Content-Type: application/json
+
+{
+  "advertiserId": "{{businessId}}",
+  "campusId": "{{campusId}}",
+  "title": "Print, Bind, Photocopy — Fast Campus Cyber Services!",
+  "imageUrl": "https://images.unsplash.com/photo-1562564055-71e051d33c19?w=1200&h=400&fit=crop",
+  "targetUrl": "https://gakenye-ndiritu.co.ke",
+  "placement": "home_banner",
+  "startsAt": "2026-12-19T00:00:00.000Z",
+  "endsAt": "2027-01-08T00:00:00.000Z",
+  "amountKes": 1800
+}
+
+### 4j. List ads (active on campus)
 GET {{baseUrl}}/ads?campusId={{campusId}}&status=active
 Accept: application/json
 
-### 4c. Get ad by id
-GET {{baseUrl}}/ads/{{adId}}
+### 4k. Get ad by id
+GET {{baseUrl}}/ads/016ba2c6-144f-46f8-a251-b63a705c10c8
 Accept: application/json
 
-### 4d. ADMIN — update ad status
-PATCH {{baseUrl}}/ads/{{adId}}/status
+### 4l. ADMIN — update ad status
+PATCH {{baseUrl}}/ads/{{adId8}}/status
 Content-Type: application/json
 
 {
@@ -212,7 +358,7 @@ POST {{baseUrl}}/broadcasts
 Content-Type: application/json
 
 {
-  "senderId": "6610837e-50b5-4b38-9bf7-2746921a355a",
+  "senderId": "{{businessId}}",
   "campusId": "{{campusId}}",
   "title": "End-of-Semester Market Day — Saturday 9AM",
   "body": "Hey everyone! The End-of-Semester Market Day is this Saturday from 9AM to 4PM at the main campus grounds. Expect 40+ student sellers, food stalls, live music, and a raffle draw every hour. Sellers can still register until Friday noon. Bring a friend — see you there!",
@@ -268,6 +414,7 @@ Content-Type: application/json
   "startsAt": "2026-12-14T00:00:00.000Z",
   "endsAt": "2026-12-28T00:00:00.000Z"
 }
+
 ### 6b. List challenges
 GET {{baseUrl}}/challenges?campusId={{campusId}}
 Accept: application/json
@@ -298,7 +445,7 @@ Content-Type: application/json
 
 {
   "challengeId": "{{challengeId}}",
-  "userId": "6610837e-50b5-4b38-9bf7-2746921a355a",
+  "userId": "{{businessId}}",
   "projectId": null,
   "title": "CampusCrate — Smart Hostel Booking",
   "description": "CampusCrate is a mobile-first hostel booking platform that lets students browse verified rooms, compare prices, and reserve a bed in under 2 minutes. Landlords get a simple dashboard to manage listings and confirm bookings. Built with React Native, Node.js, and Postgres. Demo video walks through the full flow: search → compare → reserve → confirmation.",
@@ -333,3 +480,265 @@ Content-Type: application/json
 {
   "score": 99
 }
+
+
+### =========================================================
+### 8. ADVERTISEMENTS — MULTI-CAMPUS & NATIONAL SCOPES
+### =========================================================
+### Uses the 9 active campuses returned by GET /api/campuses.
+###   Egerton       3366cd94-c6cf-49a9-accc-57042a821300
+###   JKUAT         110d2782-8b93-40b9-be86-93bd3248bb3e
+###   Kenyatta      888e214f-a052-4fb1-a2b2-2329188d8361
+###   Laikipia      c07caa28-2257-4a06-bb4f-ba549a7ba052  (default @campusId)
+###   Maseno        f51307eb-30bf-4690-b126-040c42a82fd5
+###   Moi           ec325da1-9d4b-43a4-a2e9-88e05b070d83
+###   Strathmore    76a46ddc-23ff-426e-8f5c-10ea2037cc6c
+###   TUK           714d5917-da32-45a1-bb46-45abfdd6e239
+###   UoN           11b20c5e-a18d-42d1-9985-e5b445f94eed
+
+@campusEgerton     = 3366cd94-c6cf-49a9-accc-57042a821300
+@campusJKUAT       = 110d2782-8b93-40b9-be86-93bd3248bb3e
+@campusKenyatta    = 888e214f-a052-4fb1-a2b2-2329188d8361
+@campusLaikipia    = c07caa28-2257-4a06-bb4f-ba549a7ba052
+@campusMaseno      = f51307eb-30bf-4690-b126-040c42a82fd5
+@campusMoi         = ec325da1-9d4b-43a4-a2e9-88e05b070d83
+@campusStrathmore  = 76a46ddc-23ff-426e-8f5c-10ea2037cc6c
+@campusTUK         = 714d5917-da32-45a1-bb46-45abfdd6e239
+@campusUoN         = 11b20c5e-a18d-42d1-9985-e5b445f94eed
+
+
+
+
+### 8a. Create ad — MULTI-CAMPUS (3 campuses: Laikipia + Egerton + JKUAT)
+###
+POST {{baseUrl}}/ads
+Content-Type: application/json
+
+{
+  "advertiserId": "{{businessId}}",
+  "scope": "multi_campus",
+  "campusIds": [
+    "{{campusLaikipia}}",
+    "{{campusEgerton}}",
+    "{{campusJKUAT}}"
+  ],
+  "title": "Multi-Campus Student Discount — 3 Campuses Only!",
+  "imageUrl": "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=1200&h=400&fit=crop",
+  "targetUrl": "https://gakenye-ndiritu.co.ke",
+  "placement": "home_banner",
+  "startsAt": "2026-12-20T00:00:00.000Z",
+  "endsAt": "2027-01-20T00:00:00.000Z",
+  "amountKes": 6000
+}
+
+
+
+
+
+###
+@multiCampusAdId = 9f80b428-d3cb-4f66-9a2e-3d6a464bf047
+
+### 8b. Create ad — NATIONAL (every campus)
+
+###
+POST {{baseUrl}}/ads
+Content-Type: application/json
+
+{
+  "advertiserId": "{{businessId}}",
+  "scope": "national",
+  "title": "National Campus Campaign — Every Student, Everywhere!",
+  "imageUrl": "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=1200&h=400&fit=crop",
+  "targetUrl": "https://gakenye-ndiritu.co.ke",
+  "placement": "home_banner",
+  "startsAt": "2026-12-20T00:00:00.000Z",
+  "endsAt": "2027-02-01T00:00:00.000Z",
+  "amountKes": 12000
+}
+
+####
+@nationalAdId = 04b38109-de67-448f-b28a-38dc9e9d8868
+
+### 8c. VALIDATION — multi_campus with only ONE campus must fail (400)
+POST {{baseUrl}}/ads
+Content-Type: application/json
+
+{
+  "advertiserId": "{{businessId}}",
+  "scope": "multi_campus",
+  "campusIds": ["{{campusLaikipia}}"],
+  "title": "Should Fail — only one campus",
+  "imageUrl": "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=1200&h=400&fit=crop",
+  "placement": "home_banner",
+  "startsAt": "2026-12-20T00:00:00.000Z",
+  "endsAt": "2027-01-20T00:00:00.000Z",
+  "amountKes": 6000
+}
+
+### 8d. VALIDATION — campus scope with NO campusId must fail (400)
+POST {{baseUrl}}/ads
+Content-Type: application/json
+
+{
+  "advertiserId": "{{businessId}}",
+  "scope": "campus",
+  "title": "Should Fail — missing campusId",
+  "imageUrl": "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=1200&h=400&fit=crop",
+  "placement": "home_banner",
+  "startsAt": "2026-12-20T00:00:00.000Z",
+  "endsAt": "2027-01-20T00:00:00.000Z",
+  "amountKes": 6000
+}
+
+### 8e. ADMIN — approve the multi-campus ad (make it active)
+PATCH {{baseUrl}}/ads/{{multiCampusAdId}}/status
+Content-Type: application/json
+
+{
+  "status": "active"
+}
+
+### 8f. ADMIN — approve the national ad (make it active)
+PATCH {{baseUrl}}/ads/{{nationalAdId}}/status
+Content-Type: application/json
+
+{
+  "status": "active"
+}
+
+### 8g. TARGETING VIEW — multi-campus ad should list its 3 target campuses
+GET {{baseUrl}}/ads/{{multiCampusAdId}}/targeting
+Accept: application/json
+
+### 8h. TARGETING VIEW — national ad should have empty targetCampuses
+GET {{baseUrl}}/ads/{{nationalAdId}}/targeting
+Accept: application/json
+
+### 8i. ACTIVE ADS — Laikipia should see: single + multi (includes it) + national
+GET {{baseUrl}}/ads/active?campusId={{campusLaikipia}}&placement=home_banner
+Accept: application/json
+
+### 8j. ACTIVE ADS — Egerton should see: multi (includes it) + national (NOT Laikipia-only ads)
+GET {{baseUrl}}/ads/active?campusId={{campusEgerton}}&placement=home_banner
+Accept: application/json
+
+### 8k. ACTIVE ADS — Maseno (not in the multi ad) should see ONLY national
+GET {{baseUrl}}/ads/active?campusId={{campusMaseno}}&placement=home_banner
+Accept: application/json
+
+### 8l. LIST ADS filtered by a campus — matches single + multi + national
+GET {{baseUrl}}/ads?campusId={{campusJKUAT}}
+Accept: application/json
+
+### =========================================================
+### 9. ADVERTISEMENTS — OWNER FLOW (authenticated)
+### =========================================================
+
+### 9a. My ads (every status)
+GET {{baseUrl}}/ads/me
+Accept: application/json
+
+### 9b. My ads filtered by status
+GET {{baseUrl}}/ads/me?status=pending
+Accept: application/json
+
+### 9c. My ad stats (totals + CTR)
+GET {{baseUrl}}/ads/me/stats
+Accept: application/json
+
+### 9d. Owner edits content — title change sends ad back to pending
+PATCH {{baseUrl}}/ads/{{adId}}
+Content-Type: application/json
+
+{
+  "title": "iPad Pro — Updated Student Deal of the Week"
+}
+
+### 9e. Owner edits targeting — allowed only while draft/pending
+PATCH {{baseUrl}}/ads/{{multiCampusAdId}}
+Content-Type: application/json
+
+{
+  "scope": "multi_campus",
+  "campusIds": [
+    "{{campusLaikipia}}",
+    "{{campusEgerton}}",
+    "{{campusJKUAT}}",
+    "{{campusKenyatta}}"
+  ]
+}
+
+### 9f. Owner edits targeting on an ACTIVE ad — should fail (409)
+PATCH {{baseUrl}}/ads/{{nationalAdId}}
+Content-Type: application/json
+
+{
+  "endsAt": "2027-03-01T00:00:00.000Z"
+}
+
+### 9g. Owner tries to change price — must fail (400, strict validator)
+PATCH {{baseUrl}}/ads/{{adId}}
+Content-Type: application/json
+
+{
+  "amountKes": 1
+}
+
+### 9h. Owner tries to edit someone else's ad — should fail (403)
+PATCH {{baseUrl}}/ads/016ba2c6-144f-46f8-a251-b63a705c10c8
+Content-Type: application/json
+
+{
+  "title": "Hijack attempt"
+}
+
+### 9i. Owner cancels their own ad (becomes expired)
+DELETE {{baseUrl}}/ads/{{adId8}}
+Accept: application/json
+
+### =========================================================
+### 10. ADVERTISEMENTS — ADMIN FLOW
+### =========================================================
+
+### 10a. Admin edits any field — price + placement + status
+PATCH {{baseUrl}}/ads/{{multiCampusAdId}}/admin
+Content-Type: application/json
+
+{
+  "amountKes": 7500,
+  "placement": "category_top",
+  "status": "paused"
+}
+
+### 10b. Admin re-activates it
+PATCH {{baseUrl}}/ads/{{multiCampusAdId}}/admin
+Content-Type: application/json
+
+{
+  "status": "active"
+}
+
+### 10c. Admin changes targeting on an active ad (allowed for admin)
+PATCH {{baseUrl}}/ads/{{multiCampusAdId}}/admin
+Content-Type: application/json
+
+{
+  "scope": "national"
+}
+
+### 10d. Admin switches it back to multi-campus
+PATCH {{baseUrl}}/ads/{{multiCampusAdId}}/admin
+Content-Type: application/json
+
+{
+  "scope": "multi_campus",
+  "campusIds": [
+    "{{campusLaikipia}}",
+    "{{campusEgerton}}",
+    "{{campusJKUAT}}"
+  ]
+}
+
+### 10e. Cron — expire ads past their end date
+POST {{baseUrl}}/ads/expire-ended
+Accept: application/json
